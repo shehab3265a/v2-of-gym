@@ -1,0 +1,6 @@
+{
+  "name": "Gym Tracker",
+  "description": "تطبيق أوفلاين لتسجيل تمارين الجيم ومتابعة الالتزام والباكدجات ومؤقت الراحة",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

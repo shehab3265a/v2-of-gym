@@ -1,0 +1,1480 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FitPulse - تصميم تطبيق الجيم بثيم موف</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Cairo', 'sans-serif'],
+          },
+          colors: {
+            obsidian: '#090612',
+            card: '#140F24',
+            cardHover: '#1B1430',
+            borderPurple: '#2D224C',
+            electric: '#9333EA',
+            vivid: '#A855F7',
+            lavender: '#C084FC',
+            magenta: '#EC4899',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    * {
+      font-family: 'Cairo', sans-serif;
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background: radial-gradient(circle at 20% 20%, #1d1138 0%, #06040c 55%, #030206 100%);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* إخفاء شريط التمرير داخل شاشة الموبايل لمظهر UI نظيف */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* توهج نيون موف */
+    .purple-glow {
+      box-shadow: 0 10px 30px -5px rgba(147, 51, 234, 0.45), 0 0 15px rgba(168, 85, 247, 0.2);
+    }
+    .soft-card-glow {
+      box-shadow: 0 8px 24px -6px rgba(9, 6, 18, 0.8), inset 0 1px 0 0 rgba(192, 132, 252, 0.12);
+    }
+    .neon-ring {
+      filter: drop-shadow(0 0 10px rgba(168, 85, 247, 0.65));
+    }
+
+    /* إطار الموبايل الاحترافي */
+    .phone-chassis {
+      box-shadow:
+        0 0 0 2px #2b2147,
+        0 0 0 8px #0f0b1c,
+        0 0 0 10px #251c40,
+        0 35px 80px -15px rgba(0, 0, 0, 0.9),
+        0 0 60px -10px rgba(147, 51, 234, 0.28);
+    }
+
+    @keyframes pulseSlow {
+      0%, 100% { opacity: 0.55; transform: scale(1); }
+      50% { opacity: 0.85; transform: scale(1.04); }
+    }
+    .ambient-orb {
+      animation: pulseSlow 6s ease-in-out infinite;
+    }
+
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .screen-enter {
+      animation: fadeSlideUp 0.25s ease-out forwards;
+    }
+
+    /* تأثير iOS Liquid Glass لشريط التنقل السفلي */
+    .ios-liquid-glass {
+      background: linear-gradient(135deg, rgba(35, 24, 66, 0.58) 0%, rgba(18, 12, 34, 0.48) 100%);
+      backdrop-filter: blur(28px) saturate(190%);
+      -webkit-backdrop-filter: blur(28px) saturate(190%);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow:
+        0 20px 40px -12px rgba(0, 0, 0, 0.85),
+        inset 0 1px 1px rgba(255, 255, 255, 0.26),
+        inset 0 -1px 1px rgba(168, 85, 247, 0.18);
+    }
+
+    .ios-glass-pill {
+      background: linear-gradient(180deg, rgba(192, 132, 252, 0.34) 0%, rgba(147, 51, 234, 0.24) 100%);
+      border: 1px solid rgba(233, 213, 255, 0.35);
+      box-shadow:
+        0 4px 16px rgba(147, 51, 234, 0.38),
+        inset 0 1px 0 rgba(255, 255, 255, 0.45);
+      transition: transform 0.35s cubic-bezier(0.32, 0.72, 0, 1);
+    }
+  </style>
+</head>
+<body class="flex flex-col items-center justify-center p-2 sm:p-6 text-white selection:bg-vivid selection:text-white">
+
+  <!-- إضاءة خلفية جمالية للاستوديو -->
+  <div class="fixed inset-0 pointer-events-none overflow-hidden">
+    <div class="ambient-orb absolute -top-24 -right-24 w-96 h-96 rounded-full bg-purple-700/20 blur-3xl"></div>
+    <div class="ambient-orb absolute -bottom-24 -left-24 w-96 h-96 rounded-full bg-fuchsia-700/15 blur-3xl" style="animation-delay: 3s;"></div>
+  </div>
+
+  <!-- شريط علوي تعريفي خارج الهاتف -->
+  <div class="relative z-10 mb-4 text-center max-w-md px-4 hidden sm:block">
+    <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-card/80 border border-borderPurple text-xs text-lavender mb-1.5">
+      <span class="w-2 h-2 rounded-full bg-vivid animate-pulse"></span>
+      <span>نموذج تصميم تفاعلي (UI Concept) • ثيم موف داكن</span>
+    </div>
+    <h1 class="text-lg font-bold text-white/95">تطبيق <span class="text-vivid">FitPulse</span> لتتبع تمارين الجيم</h1>
+  </div>
+
+  <!-- إطار الهاتف المحمول -->
+  <div class="relative z-10 w-full max-w-[395px] h-[815px] max-h-[94vh] bg-obsidian rounded-[46px] phone-chassis flex flex-col overflow-hidden border border-purple-500/20">
+
+    <!-- شريط الحالة العلوي للهاتف (Status Bar & Dynamic Island) -->
+    <div class="relative pt-3 pb-2 px-7 flex items-center justify-between text-[11px] font-bold text-white/80 select-none shrink-0 bg-obsidian z-20">
+      <span class="tabular-nums">9:41</span>
+      <!-- Dynamic Island -->
+      <div class="w-28 h-6 bg-black rounded-full border border-white/10 flex items-center justify-between px-3">
+        <span class="w-2 h-2 rounded-full bg-purple-500/80"></span>
+        <span class="w-2.5 h-2.5 rounded-full bg-[#120d24] border border-purple-400/20"></span>
+      </div>
+      <!-- أيقونات البطارية والشبكة -->
+      <div class="flex items-center gap-1.5">
+        <svg class="w-3.5 h-3.5 text-white/80" fill="currentColor" viewBox="0 0 24 24">
+          <path d="M2 20h2V10H2v10zm4 0h2V7H6v13zm4 0h2V4h-2v16zm4 0h2V1h-2v19z"/>
+        </svg>
+        <div class="w-5 h-2.5 rounded-[3px] border border-white/60 p-[1px] flex items-center">
+          <div class="w-full h-full bg-vivid rounded-[1.5px]"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- محتوى الشاشات القابل للتمرير -->
+    <main id="app-content" class="flex-1 overflow-y-auto no-scrollbar px-5 pb-24 pt-2 relative">
+
+      <!-- ========================================================= -->
+      <!-- الشاشة 1: الرئيسية (HOME)                                  -->
+      <!-- ========================================================= -->
+      <section id="tab-home" class="screen-enter space-y-5">
+        <!-- الهيدر والترحيب -->
+        <div class="flex items-center justify-between pt-1">
+          <div class="flex items-center gap-3">
+            <div class="relative">
+              <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-electric to-magenta p-[2px] purple-glow">
+                <div class="w-full h-full rounded-[14px] bg-card flex items-center justify-center text-lg font-extrabold text-lavender">
+                  أح
+                </div>
+              </div>
+              <span class="absolute -bottom-0.5 -left-0.5 w-3.5 h-3.5 rounded-full bg-emerald-400 border-2 border-obsidian"></span>
+            </div>
+            <div>
+              <p class="text-xs text-purple-300/70 font-medium">صباح النشاط والقوة ⚡</p>
+              <h2 class="text-base font-extrabold text-white">أهلاً يا كابتن أحمد</h2>
+            </div>
+          </div>
+
+          <button onclick="showToast('لديك إشعار: حان موعد تمرين الصدر اليوم!')" class="relative w-10 h-10 rounded-2xl bg-card border border-borderPurple flex items-center justify-center text-lavender hover:bg-cardHover transition">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+            </svg>
+            <span class="absolute top-2.5 right-2.5 w-2 h-2 rounded-full bg-magenta"></span>
+          </button>
+        </div>
+
+        <!-- كارت السلسلة اليومية المتوهج (Streak Hero Card) -->
+        <div class="relative overflow-hidden rounded-3xl bg-gradient-to-l from-[#3b1566] via-[#261147] to-[#170e2e] border border-purple-400/30 p-5 purple-glow">
+          <div class="absolute -left-8 -top-8 w-32 h-32 rounded-full bg-vivid/25 blur-2xl pointer-events-none"></div>
+          <div class="flex items-center justify-between relative z-10">
+            <div>
+              <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/10 text-[11px] font-bold text-lavender mb-2">
+                <span>🔥 سلسلة التزام متواصلة</span>
+              </div>
+              <div class="flex items-baseline gap-2">
+                <span class="text-3xl font-black text-white tabular-nums">14</span>
+                <span class="text-sm font-bold text-purple-200">يوم بدون انقطاع</span>
+              </div>
+              <p class="text-xs text-purple-200/75 mt-1">أفضل من <span class="text-white font-bold tabular-nums">88%</span> من المتدربين هذا الأسبوع</p>
+            </div>
+            <div class="w-16 h-16 rounded-2xl bg-white/10 backdrop-blur-md border border-white/15 flex flex-col items-center justify-center shrink-0">
+              <span class="text-2xl">🏆</span>
+              <span class="text-[10px] font-bold text-lavender mt-0.5">مستوى 8</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- كارت تمرين اليوم المستهدف -->
+        <div class="rounded-3xl bg-card border border-borderPurple p-5 soft-card-glow space-y-4">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-vivid bg-vivid/15 px-3 py-1 rounded-full">جدول اليوم • الخميس</span>
+            <span class="text-xs text-purple-300/70 tabular-nums">55 دقيقة • 6 تمارين</span>
+          </div>
+
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="text-lg font-extrabold text-white">تمرين الصدر والتراي</h3>
+              <p class="text-xs text-purple-300/75 mt-0.5">Chest & Triceps Hypertrophy</p>
+            </div>
+            <div class="w-12 h-12 rounded-2xl bg-purple-950/80 border border-purple-500/30 flex items-center justify-center text-2xl">
+              💪
+            </div>
+          </div>
+
+          <!-- شارات العضلات المستهدفة -->
+          <div class="flex flex-wrap gap-2">
+            <span class="text-[11px] px-2.5 py-1 rounded-xl bg-obsidian border border-borderPurple text-purple-200">صدر علوي</span>
+            <span class="text-[11px] px-2.5 py-1 rounded-xl bg-obsidian border border-borderPurple text-purple-200">صدر مستوي</span>
+            <span class="text-[11px] px-2.5 py-1 rounded-xl bg-obsidian border border-borderPurple text-purple-200">ترايسبس</span>
+          </div>
+
+          <button onclick="switchTab('timer')" class="w-full py-3.5 rounded-2xl bg-gradient-to-l from-electric to-vivid hover:opacity-95 active:scale-[0.99] transition font-extrabold text-sm text-white purple-glow flex items-center justify-center gap-2">
+            <span>ابدأ التمرين الآن</span>
+            <svg class="w-4 h-4 rotate-180" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
+            </svg>
+          </button>
+        </div>
+
+        <!-- ملخص أرقام سريعة -->
+        <div class="grid grid-cols-3 gap-2.5">
+          <div class="rounded-2xl bg-card border border-borderPurple p-3 text-center">
+            <span class="text-base">🔥</span>
+            <p class="text-sm font-extrabold text-white tabular-nums mt-1">640</p>
+            <p class="text-[10px] text-purple-300/70">سعرة محروقة</p>
+          </div>
+          <div class="rounded-2xl bg-card border border-borderPurple p-3 text-center">
+            <span class="text-base">🏋️</span>
+            <p class="text-sm font-extrabold text-white tabular-nums mt-1">8,450</p>
+            <p class="text-[10px] text-purple-300/70">كجم مرفوعة</p>
+          </div>
+          <div class="rounded-2xl bg-card border border-borderPurple p-3 text-center">
+            <span class="text-base">⏱️</span>
+            <p class="text-sm font-extrabold text-white tabular-nums mt-1">4.5</p>
+            <p class="text-[10px] text-purple-300/70">ساعة/أسبوع</p>
+          </div>
+        </div>
+
+        <!-- شريط النشاط الأسبوعي -->
+        <div class="rounded-3xl bg-card border border-borderPurple p-4 soft-card-glow">
+          <div class="flex items-center justify-between mb-3">
+            <h4 class="text-sm font-bold text-white">نشاط الأسبوع</h4>
+            <span class="text-xs font-bold text-lavender tabular-nums">5 / 6 أيام</span>
+          </div>
+          <div class="grid grid-cols-7 gap-2 text-center">
+            <div class="flex flex-col items-center gap-1.5">
+              <div class="w-full h-16 rounded-xl bg-obsidian p-1 flex items-end">
+                <div class="w-full h-[85%] rounded-lg bg-gradient-to-t from-electric to-vivid"></div>
+              </div>
+              <span class="text-[10px] text-purple-300/80">سبت</span>
+            </div>
+            <div class="flex flex-col items-center gap-1.5">
+              <div class="w-full h-16 rounded-xl bg-obsidian p-1 flex items-end">
+                <div class="w-full h-[95%] rounded-lg bg-gradient-to-t from-electric to-vivid"></div>
+              </div>
+              <span class="text-[10px] text-purple-300/80">أحد</span>
+            </div>
+            <div class="flex flex-col items-center gap-1.5">
+              <div class="w-full h-16 rounded-xl bg-obsidian p-1 flex items-end">
+                <div class="w-full h-[20%] rounded-lg bg-borderPurple"></div>
+              </div>
+              <span class="text-[10px] text-purple-300/50">إثنين</span>
+            </div>
+            <div class="flex flex-col items-center gap-1.5">
+              <div class="w-full h-16 rounded-xl bg-obsidian p-1 flex items-end">
+                <div class="w-full h-[90%] rounded-lg bg-gradient-to-t from-electric to-vivid"></div>
+              </div>
+              <span class="text-[10px] text-purple-300/80">ثلاثاء</span>
+            </div>
+            <div class="flex flex-col items-center gap-1.5">
+              <div class="w-full h-16 rounded-xl bg-obsidian p-1 flex items-end">
+                <div class="w-full h-[75%] rounded-lg bg-gradient-to-t from-electric to-vivid"></div>
+              </div>
+              <span class="text-[10px] text-purple-300/80">أربعاء</span>
+            </div>
+            <div class="flex flex-col items-center gap-1.5">
+              <div class="w-full h-16 rounded-xl bg-obsidian border border-vivid/60 p-1 flex items-end">
+                <div class="w-full h-[60%] rounded-lg bg-gradient-to-t from-magenta to-vivid animate-pulse"></div>
+              </div>
+              <span class="text-[10px] font-bold text-vivid">اليوم</span>
+            </div>
+            <div class="flex flex-col items-center gap-1.5">
+              <div class="w-full h-16 rounded-xl bg-obsidian p-1 flex items-end">
+                <div class="w-full h-[15%] rounded-lg bg-borderPurple/60"></div>
+              </div>
+              <span class="text-[10px] text-purple-300/40">جمعة</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- الشاشة 2: التمارين والمجموعات العضلية (WORKOUTS)          -->
+      <!-- ========================================================= -->
+      <section id="tab-workouts" class="hidden screen-enter space-y-4">
+        <div class="pt-1">
+          <h2 class="text-xl font-extrabold text-white">مكتبة التمارين</h2>
+          <p class="text-xs text-purple-300/75 mt-0.5">اختر المجموعة العضلية لاستعراض التمارين والأوزان</p>
+        </div>
+
+        <!-- شريط البحث -->
+        <div class="relative">
+          <input
+            type="text"
+            id="muscle-search"
+            oninput="filterMuscles(this.value)"
+            placeholder="ابحث عن عضلة أو تمرين..."
+            class="w-full bg-card border border-borderPurple focus:border-vivid rounded-2xl py-2.5 pr-10 pl-4 text-xs text-white placeholder-purple-300/50 outline-none transition"
+          />
+          <svg class="w-4 h-4 text-purple-300/60 absolute right-3.5 top-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z" />
+          </svg>
+        </div>
+
+        <!-- أزرار الفلترة السريعة -->
+        <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1" id="filter-chips">
+          <button onclick="setCategoryFilter('all', this)" class="filter-chip active shrink-0 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-vivid text-white purple-glow transition">الكل</button>
+          <button onclick="setCategoryFilter('upper', this)" class="filter-chip shrink-0 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-card border border-borderPurple text-purple-200 hover:border-vivid transition">جزء علوي</button>
+          <button onclick="setCategoryFilter('lower', this)" class="filter-chip shrink-0 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-card border border-borderPurple text-purple-200 hover:border-vivid transition">جزء سفلي</button>
+          <button onclick="setCategoryFilter('arms', this)" class="filter-chip shrink-0 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-card border border-borderPurple text-purple-200 hover:border-vivid transition">ذراعين</button>
+          <button onclick="setCategoryFilter('core', this)" class="filter-chip shrink-0 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-card border border-borderPurple text-purple-200 hover:border-vivid transition">بطن</button>
+        </div>
+
+        <!-- كروت المجموعات العضلية -->
+        <div id="muscle-cards-container" class="space-y-3">
+          <!-- يتم توليد الكروت ديناميكياً عبر JS لسهولة فتح التفاصيل -->
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- الشاشة 3: المؤقت والتمرين النشط (TIMER & ACTIVE LOG)       -->
+      <!-- ========================================================= -->
+      <section id="tab-timer" class="hidden screen-enter space-y-4">
+        <div class="flex items-center justify-between pt-1">
+          <div>
+            <span class="text-[11px] font-bold text-magenta">جلسة نشطة الآن</span>
+            <h2 id="active-exercise-title" class="text-lg font-extrabold text-white">بنش برس بالبار مستوي</h2>
+          </div>
+          <span id="active-exercise-counter" class="px-3 py-1 rounded-xl bg-card border border-borderPurple text-xs font-bold text-lavender tabular-nums">
+            تمرين 1 / 4
+          </span>
+        </div>
+
+        <!-- مؤقت الراحة الدائري المتوهج -->
+        <div class="rounded-3xl bg-card border border-borderPurple p-5 soft-card-glow flex flex-col items-center">
+          <p class="text-xs font-bold text-purple-300/80 mb-2">مؤقت الراحة بين المجموعات</p>
+
+          <div class="relative w-44 h-44 flex items-center justify-center my-1">
+            <svg class="w-full h-full -rotate-90 neon-ring" viewBox="0 0 160 160">
+              <defs>
+                <linearGradient id="purpleRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#EC4899" />
+                  <stop offset="50%" stop-color="#A855F7" />
+                  <stop offset="100%" stop-color="#7E22CE" />
+                </linearGradient>
+              </defs>
+              <!-- الخلفية الدائرية -->
+              <circle cx="80" cy="80" r="68" stroke="#22193d" stroke-width="10" fill="none" />
+              <!-- حلقة التقدم -->
+              <circle
+                id="timer-progress-ring"
+                cx="80"
+                cy="80"
+                r="68"
+                stroke="url(#purpleRingGrad)"
+                stroke-width="10"
+                stroke-linecap="round"
+                fill="none"
+                stroke-dasharray="427.25"
+                stroke-dashoffset="0"
+                class="transition-all duration-300"
+              />
+            </svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center">
+              <span id="timer-display" class="text-4xl font-black text-white tabular-nums tracking-wider">01:30</span>
+              <span id="timer-status" class="text-[11px] font-semibold text-lavender mt-1">جاهز للعد التنازلي</span>
+            </div>
+          </div>
+
+          <!-- أزرار التحكم السريعة في المؤقت -->
+          <div class="flex items-center gap-2.5 mt-3 w-full">
+            <button onclick="adjustTimer(-15)" class="py-2.5 px-3 rounded-xl bg-obsidian border border-borderPurple hover:border-vivid text-xs font-bold text-purple-200 tabular-nums transition">
+              -15ث
+            </button>
+            <button id="timer-toggle-btn" onclick="toggleTimer()" class="flex-1 py-2.5 rounded-xl bg-gradient-to-l from-electric to-vivid font-extrabold text-xs text-white purple-glow transition">
+              بدء المؤقت
+            </button>
+            <button onclick="resetTimer()" class="py-2.5 px-3 rounded-xl bg-obsidian border border-borderPurple hover:border-vivid text-xs font-bold text-purple-200 transition">
+              إعادة
+            </button>
+            <button onclick="adjustTimer(15)" class="py-2.5 px-3 rounded-xl bg-obsidian border border-borderPurple hover:border-vivid text-xs font-bold text-purple-200 tabular-nums transition">
+              +15ث
+            </button>
+          </div>
+        </div>
+
+        <!-- جدول تسجيل المجموعات (Sets Logger) -->
+        <div class="rounded-3xl bg-card border border-borderPurple p-4 soft-card-glow space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-extrabold text-white">تسجيل المجموعات (Sets)</h3>
+            <span id="active-sets-goal" class="text-[11px] text-lavender font-bold tabular-nums">الهدف: 4 × 10</span>
+          </div>
+
+          <div class="grid grid-cols-12 text-[11px] font-bold text-purple-300/70 px-2 pb-1 border-b border-borderPurple/60 text-center">
+            <div class="col-span-2">المجموعة</div>
+            <div class="col-span-3">الوزن (كجم)</div>
+            <div class="col-span-3">العدات</div>
+            <div class="col-span-2">تم</div>
+            <div class="col-span-2">حذف</div>
+          </div>
+
+          <div id="sets-list" class="space-y-2">
+            <!-- يتم توليد مجموعات التمرين النشط المستقلة ديناميكياً عبر JS -->
+          </div>
+
+          <button onclick="addNewSet()" class="w-full py-2 rounded-xl border border-dashed border-vivid/60 text-xs font-bold text-lavender hover:bg-vivid/10 transition">
+            + إضافة مجموعة إضافية
+          </button>
+        </div>
+
+        <!-- قائمة تمارين اليوم في شاشة المؤقت مع إمكانية الحذف والتبديل -->
+        <div class="rounded-3xl bg-card border border-borderPurple p-4 soft-card-glow space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="text-sm font-extrabold text-white">تمارين اليوم</h3>
+              <p class="text-[10px] text-purple-300/70">اضغط للتبديل أو احذف أي تمرين من الجلسة</p>
+            </div>
+            <button onclick="toggleAddDailyModal(true)" class="px-3 py-1.5 rounded-xl bg-vivid/20 border border-vivid/40 text-lavender hover:bg-vivid/30 text-[11px] font-bold transition">
+              + إضافة تمرين لليوم
+            </button>
+          </div>
+
+          <div id="daily-exercises-list" class="space-y-2">
+            <!-- يتم توليد تمارين اليوم ديناميكياً عبر JS -->
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- الشاشة 4: الإحصائيات والأرقام القياسية (ANALYTICS & PRs)    -->
+      <!-- ========================================================= -->
+      <section id="tab-stats" class="hidden screen-enter space-y-4">
+        <div class="pt-1">
+          <h2 class="text-xl font-extrabold text-white">الإحصائيات والتطور</h2>
+          <p class="text-xs text-purple-300/75 mt-0.5">متابعة تطور الأوزان والكتلة العضلية</p>
+        </div>
+
+        <!-- كروت قياسات الجسم -->
+        <div class="grid grid-cols-2 gap-3">
+          <div class="rounded-3xl bg-card border border-borderPurple p-4 soft-card-glow">
+            <div class="flex items-center justify-between">
+              <span class="text-xs text-purple-300/80">الوزن الحالي</span>
+              <span class="text-[11px] font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full tabular-nums">+1.4 كجم</span>
+            </div>
+            <div class="flex items-baseline gap-1 mt-2">
+              <span class="text-2xl font-black text-white tabular-nums">79.5</span>
+              <span class="text-xs text-lavender">كجم</span>
+            </div>
+            <p class="text-[10px] text-purple-300/60 mt-1">الهدف: 82 كجم ضخامة صافية</p>
+          </div>
+
+          <div class="rounded-3xl bg-card border border-borderPurple p-4 soft-card-glow">
+            <div class="flex items-center justify-between">
+              <span class="text-xs text-purple-300/80">نسبة الدهون</span>
+              <span class="text-[11px] font-bold text-vivid bg-vivid/15 px-2 py-0.5 rounded-full tabular-nums">-1.8%</span>
+            </div>
+            <div class="flex items-baseline gap-1 mt-2">
+              <span class="text-2xl font-black text-white tabular-nums">13.2</span>
+              <span class="text-xs text-lavender">%</span>
+            </div>
+            <p class="text-[10px] text-purple-300/60 mt-1">مستوى رياضي ممتاز</p>
+          </div>
+        </div>
+
+        <!-- مخطط تطور حجم الأوزان الشهري -->
+        <div class="rounded-3xl bg-card border border-borderPurple p-4 soft-card-glow">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h3 class="text-sm font-extrabold text-white">تطور حجم الأوزان (Volume)</h3>
+              <p class="text-[11px] text-purple-300/70">آخر 6 أسابيع بالطن</p>
+            </div>
+            <span class="text-xs font-extrabold text-vivid bg-vivid/15 px-2.5 py-1 rounded-xl tabular-nums">+18% نمو</span>
+          </div>
+
+          <div class="grid grid-cols-6 gap-2.5 items-end h-32 pt-4 px-1">
+            <div class="flex flex-col items-center gap-1.5 h-full justify-end">
+              <span class="text-[10px] text-purple-300/70 tabular-nums">24t</span>
+              <div class="w-full h-[45%] rounded-t-xl bg-purple-900/70 border-t border-purple-400/40"></div>
+              <span class="text-[10px] text-purple-300/60">أ1</span>
+            </div>
+            <div class="flex flex-col items-center gap-1.5 h-full justify-end">
+              <span class="text-[10px] text-purple-300/70 tabular-nums">27t</span>
+              <div class="w-full h-[55%] rounded-t-xl bg-purple-800/80 border-t border-purple-400/50"></div>
+              <span class="text-[10px] text-purple-300/60">أ2</span>
+            </div>
+            <div class="flex flex-col items-center gap-1.5 h-full justify-end">
+              <span class="text-[10px] text-purple-300/70 tabular-nums">26t</span>
+              <div class="w-full h-[52%] rounded-t-xl bg-purple-800/80 border-t border-purple-400/50"></div>
+              <span class="text-[10px] text-purple-300/60">أ3</span>
+            </div>
+            <div class="flex flex-col items-center gap-1.5 h-full justify-end">
+              <span class="text-[10px] text-purple-300/70 tabular-nums">31t</span>
+              <div class="w-full h-[70%] rounded-t-xl bg-electric/90 border-t border-lavender"></div>
+              <span class="text-[10px] text-purple-300/60">أ4</span>
+            </div>
+            <div class="flex flex-col items-center gap-1.5 h-full justify-end">
+              <span class="text-[10px] text-purple-300/70 tabular-nums">34t</span>
+              <div class="w-full h-[82%] rounded-t-xl bg-vivid border-t border-white/60"></div>
+              <span class="text-[10px] text-purple-300/60">أ5</span>
+            </div>
+            <div class="flex flex-col items-center gap-1.5 h-full justify-end">
+              <span class="text-[10px] font-bold text-magenta tabular-nums">38t</span>
+              <div class="w-full h-[96%] rounded-t-xl bg-gradient-to-t from-electric via-vivid to-magenta purple-glow"></div>
+              <span class="text-[10px] font-bold text-white">الحالي</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- الأرقام القياسية الشخصية (Personal Records - PRs) -->
+        <div class="space-y-2.5">
+          <h3 class="text-sm font-extrabold text-white">الأرقام القياسية (PRs)</h3>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div class="rounded-2xl bg-card border border-borderPurple p-3.5 flex items-center justify-between">
+              <div>
+                <span class="text-[10px] text-purple-300/70">بنش برس مستوي</span>
+                <p class="text-base font-black text-white tabular-nums mt-0.5">110 <span class="text-xs font-semibold text-lavender">كجم</span></p>
+              </div>
+              <span class="text-lg">🏅</span>
+            </div>
+            <div class="rounded-2xl bg-card border border-borderPurple p-3.5 flex items-center justify-between">
+              <div>
+                <span class="text-[10px] text-purple-300/70">سكوات حر</span>
+                <p class="text-base font-black text-white tabular-nums mt-0.5">145 <span class="text-xs font-semibold text-lavender">كجم</span></p>
+              </div>
+              <span class="text-lg">🔥</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- أرشيف التمارين السابقة (الأيام الفعلية فقط) -->
+        <div class="rounded-3xl bg-card border border-borderPurple p-4 soft-card-glow space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="text-sm font-extrabold text-white">أرشيف الأيام السابقة</h3>
+              <p class="text-[10px] text-purple-300/70">يعرض فقط الأيام التي تمرنت فيها</p>
+            </div>
+            <span class="text-[10px] font-bold text-lavender bg-vivid/15 px-2.5 py-1 rounded-xl">سجل الأوزان</span>
+          </div>
+
+          <!-- شريط اختيار اليوم -->
+          <div id="history-dates-row" class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+            <!-- يتم توليده ديناميكياً -->
+          </div>
+
+          <!-- تفاصيل اليوم المختار -->
+          <div id="history-day-details" class="space-y-3">
+            <!-- يتم توليده ديناميكياً -->
+          </div>
+        </div>
+      </section>
+
+      <!-- إشعار Toast داخلي أعلى الشاشة -->
+      <div id="phone-toast" class="hidden fixed top-14 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-2xl bg-[#241645]/95 border border-vivid/50 text-xs font-bold text-white shadow-xl backdrop-blur-md whitespace-nowrap">
+      </div>
+    </main>
+
+    <!-- ========================================================= -->
+    <!-- شريط التنقل السفلي بنمط iOS Liquid Glass                 -->
+    <!-- ========================================================= -->
+    <nav class="absolute bottom-4 inset-x-4 z-30 ios-liquid-glass rounded-[28px] p-1.5">
+      <div class="relative grid grid-cols-4 items-center">
+        <!-- الكبسولة الزجاجية المنزلقة خلف التبويب النشط -->
+        <div id="nav-glass-pill" class="ios-glass-pill absolute top-0 bottom-0 right-0 w-1/4 rounded-[22px] pointer-events-none"></div>
+
+        <button onclick="switchTab('home')" data-tab="home" class="nav-btn relative z-10 flex flex-col items-center justify-center py-2 text-white transition">
+          <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+          </svg>
+          <span class="text-[10px] font-extrabold">الرئيسية</span>
+        </button>
+
+        <button onclick="switchTab('workouts')" data-tab="workouts" class="nav-btn relative z-10 flex flex-col items-center justify-center py-2 text-purple-200/70 transition">
+          <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h10" />
+          </svg>
+          <span class="text-[10px] font-bold">التمارين</span>
+        </button>
+
+        <button onclick="switchTab('timer')" data-tab="timer" class="nav-btn relative z-10 flex flex-col items-center justify-center py-2 text-purple-200/70 transition">
+          <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <span class="text-[10px] font-bold">المؤقت</span>
+        </button>
+
+        <button onclick="switchTab('stats')" data-tab="stats" class="nav-btn relative z-10 flex flex-col items-center justify-center py-2 text-purple-200/70 transition">
+          <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+          </svg>
+          <span class="text-[10px] font-bold">الإحصائيات</span>
+        </button>
+      </div>
+    </nav>
+
+    <!-- نافذة تفاصيل العضلة وتعديل/حذف التمارين (Bottom Sheet Modal) -->
+    <div id="muscle-modal" class="hidden absolute inset-0 z-40 bg-black/75 backdrop-blur-sm flex items-end">
+      <div class="w-full max-h-[85%] bg-[#130d24] border-t border-purple-500/30 rounded-t-[32px] p-5 flex flex-col space-y-4 screen-enter">
+        <div class="w-10 h-1 rounded-full bg-purple-400/30 mx-auto shrink-0"></div>
+        <div class="flex items-center justify-between shrink-0">
+          <div class="flex items-center gap-3">
+            <div id="modal-muscle-svg" class="w-12 h-12 rounded-2xl bg-obsidian border border-borderPurple flex items-center justify-center p-1.5"></div>
+            <div>
+              <h3 id="modal-muscle-title" class="text-base font-extrabold text-white">عضلة الصدر</h3>
+              <p id="modal-muscle-subtitle" class="text-xs text-purple-300/75">4 تمارين متاحة</p>
+            </div>
+          </div>
+          <button onclick="closeMuscleModal()" class="w-9 h-9 rounded-xl bg-card border border-borderPurple flex items-center justify-center text-purple-200">✕</button>
+        </div>
+
+        <!-- نموذج إضافة / تعديل تمرين داخل العضلة -->
+        <div id="exercise-form-box" class="hidden rounded-2xl bg-obsidian border border-vivid/40 p-3.5 space-y-2.5 shrink-0">
+          <p id="exercise-form-title" class="text-xs font-extrabold text-lavender">إضافة تمرين جديد</p>
+          <input id="form-ex-name" type="text" placeholder="اسم التمرين (مثلاً: تفتيح بالدمبل)" class="w-full bg-card border border-borderPurple rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-vivid" />
+          <div class="grid grid-cols-3 gap-2">
+            <input id="form-ex-sets" type="number" placeholder="المجموعات" class="bg-card border border-borderPurple rounded-xl px-2.5 py-2 text-xs text-white text-center outline-none focus:border-vivid" />
+            <input id="form-ex-reps" type="number" placeholder="العدات" class="bg-card border border-borderPurple rounded-xl px-2.5 py-2 text-xs text-white text-center outline-none focus:border-vivid" />
+            <input id="form-ex-weight" type="number" placeholder="الوزن كجم" class="bg-card border border-borderPurple rounded-xl px-2.5 py-2 text-xs text-white text-center outline-none focus:border-vivid" />
+          </div>
+          <div class="flex gap-2">
+            <button onclick="saveExerciseForm()" class="flex-1 py-2 rounded-xl bg-vivid text-white text-xs font-extrabold">حفظ التمرين</button>
+            <button onclick="cancelExerciseForm()" class="px-3 py-2 rounded-xl bg-card border border-borderPurple text-xs text-purple-200">إلغاء</button>
+          </div>
+        </div>
+
+        <div id="modal-exercises-list" class="flex-1 overflow-y-auto no-scrollbar space-y-2.5"></div>
+
+        <button onclick="openNewExerciseForm()" class="w-full py-3 rounded-2xl bg-gradient-to-l from-electric to-vivid text-xs font-extrabold text-white purple-glow shrink-0">
+          + إضافة تمرين جديد لهذه العضلة
+        </button>
+      </div>
+    </div>
+
+    <!-- نافذة إضافة تمرين لقائمة اليوم في المؤقت -->
+    <div id="add-daily-modal" class="hidden absolute inset-0 z-40 bg-black/75 backdrop-blur-sm flex items-end">
+      <div class="w-full max-h-[75%] bg-[#130d24] border-t border-purple-500/30 rounded-t-[32px] p-5 flex flex-col space-y-3 screen-enter">
+        <div class="flex items-center justify-between">
+          <h3 class="text-base font-extrabold text-white">اختر تمريناً لإضافته لليوم</h3>
+          <button onclick="toggleAddDailyModal(false)" class="w-8 h-8 rounded-xl bg-card border border-borderPurple text-purple-200">✕</button>
+        </div>
+        <div id="all-exercises-picker" class="flex-1 overflow-y-auto no-scrollbar space-y-2"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // التنقل بين الشاشات وتحريك كبسولة iOS Liquid Glass
+    const tabOrder = ['home', 'workouts', 'timer', 'stats'];
+    function switchTab(tabId) {
+      tabOrder.forEach((id) => {
+        const sec = document.getElementById(`tab-${id}`);
+        if (sec) sec.classList.toggle('hidden', id !== tabId);
+      });
+
+      const idx = tabOrder.indexOf(tabId);
+      const pill = document.getElementById('nav-glass-pill');
+      if (pill && idx >= 0) {
+        // في RTL يتحرك العنصر لليسار بقيم سالبة
+        pill.style.transform = `translateX(${-idx * 100}%)`;
+      }
+
+      document.querySelectorAll('.nav-btn').forEach((btn) => {
+        const active = btn.dataset.tab === tabId;
+        btn.classList.toggle('text-white', active);
+        btn.classList.toggle('text-purple-200/70', !active);
+      });
+    }
+
+    // رسومات تشريحية تفصيلية متوهجة لكل عضلة (Anatomical SVGs)
+    const muscleSVGs = {
+      chest: `
+        <svg viewBox="0 0 64 64" class="w-full h-full drop-shadow-[0_0_8px_rgba(168,85,247,0.45)]">
+          <defs>
+            <linearGradient id="chestGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#EC4899" stop-opacity="0.85"/>
+              <stop offset="55%" stop-color="#A855F7" stop-opacity="0.75"/>
+              <stop offset="100%" stop-color="#6B21A8" stop-opacity="0.4"/>
+            </linearGradient>
+          </defs>
+          <!-- خط الجذع الخارجي -->
+          <path d="M18 10 L24 14 L40 14 L46 10 L52 22 L47 52 L17 52 L12 22 Z" fill="#1b1332" stroke="#4c3575" stroke-width="1.5" stroke-linejoin="round"/>
+          <!-- عضلة الصدر اليمنى واليسرى -->
+          <path d="M15 20 Q23 17 31 21 L31 33 Q22 36 15 30 Z" fill="url(#chestGrad)" stroke="#E9D5FF" stroke-width="1.3"/>
+          <path d="M49 20 Q41 17 33 21 L33 33 Q42 36 49 30 Z" fill="url(#chestGrad)" stroke="#E9D5FF" stroke-width="1.3"/>
+          <!-- ألياف عضلية -->
+          <path d="M18 24 L29 25 M18 28 L29 29 M46 24 L35 25 M46 28 L35 29" stroke="#F5D0FE" stroke-width="0.9" stroke-opacity="0.65" stroke-linecap="round"/>
+        </svg>`,
+      back: `
+        <svg viewBox="0 0 64 64" class="w-full h-full drop-shadow-[0_0_8px_rgba(168,85,247,0.45)]">
+          <defs>
+            <linearGradient id="backGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#C084FC" stop-opacity="0.9"/>
+              <stop offset="60%" stop-color="#9333EA" stop-opacity="0.65"/>
+              <stop offset="100%" stop-color="#4C1D95" stop-opacity="0.35"/>
+            </linearGradient>
+          </defs>
+          <!-- الظهر والعمود الفقري -->
+          <path d="M16 11 L32 15 L48 11 L53 24 L43 52 L21 52 L11 24 Z" fill="#1b1332" stroke="#4c3575" stroke-width="1.5"/>
+          <!-- عضلات المجنص (Lats) والترابيس -->
+          <path d="M32 14 L22 20 L15 26 L23 44 L31 46 Z" fill="url(#backGrad)" stroke="#E9D5FF" stroke-width="1.2"/>
+          <path d="M32 14 L42 20 L49 26 L41 44 L33 46 Z" fill="url(#backGrad)" stroke="#E9D5FF" stroke-width="1.2"/>
+          <line x1="32" y1="14" x2="32" y2="50" stroke="#EC4899" stroke-width="1.8" stroke-linecap="round"/>
+        </svg>`,
+      legs: `
+        <svg viewBox="0 0 64 64" class="w-full h-full drop-shadow-[0_0_8px_rgba(168,85,247,0.45)]">
+          <defs>
+            <linearGradient id="legsGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#EC4899" stop-opacity="0.85"/>
+              <stop offset="100%" stop-color="#7E22CE" stop-opacity="0.6"/>
+            </linearGradient>
+          </defs>
+          <!-- عضلات الفخذ الأمامية (Quads) -->
+          <path d="M17 10 L29 10 L28 34 L25 54 L19 54 L16 34 Z" fill="#1b1332" stroke="#4c3575" stroke-width="1.4"/>
+          <path d="M35 10 L47 10 L48 34 L45 54 L39 54 L36 34 Z" fill="#1b1332" stroke="#4c3575" stroke-width="1.4"/>
+          <path d="M18 13 Q23 11 28 14 L27 32 Q22 35 17 31 Z" fill="url(#legsGrad)" stroke="#E9D5FF" stroke-width="1.2"/>
+          <path d="M36 14 Q41 11 46 13 L47 31 Q42 35 37 32 Z" fill="url(#legsGrad)" stroke="#E9D5FF" stroke-width="1.2"/>
+          <path d="M22 15 L22 30 M42 15 L42 30" stroke="#F5D0FE" stroke-width="1" stroke-opacity="0.7"/>
+        </svg>`,
+      shoulders: `
+        <svg viewBox="0 0 64 64" class="w-full h-full drop-shadow-[0_0_8px_rgba(236,72,153,0.45)]">
+          <defs>
+            <radialGradient id="deltGrad" cx="50%" cy="40%" r="60%">
+              <stop offset="0%" stop-color="#F472B6" stop-opacity="0.95"/>
+              <stop offset="65%" stop-color="#9333EA" stop-opacity="0.75"/>
+              <stop offset="100%" stop-color="#4C1D95" stop-opacity="0.4"/>
+            </radialGradient>
+          </defs>
+          <!-- الجذع العلوي -->
+          <path d="M20 14 L44 14 L46 48 L18 48 Z" fill="#1b1332" stroke="#4c3575" stroke-width="1.4"/>
+          <!-- عضلتي الدالية (Deltoids) -->
+          <path d="M21 14 Q10 15 11 28 Q13 34 20 31 Z" fill="url(#deltGrad)" stroke="#F5D0FE" stroke-width="1.3"/>
+          <path d="M43 14 Q54 15 53 28 Q51 34 44 31 Z" fill="url(#deltGrad)" stroke="#F5D0FE" stroke-width="1.3"/>
+          <path d="M14 21 L19 24 M50 21 L45 24" stroke="#FFF" stroke-width="0.9" stroke-opacity="0.6"/>
+        </svg>`,
+      arms: `
+        <svg viewBox="0 0 64 64" class="w-full h-full drop-shadow-[0_0_8px_rgba(168,85,247,0.5)]">
+          <defs>
+            <linearGradient id="armGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#EC4899" stop-opacity="0.9"/>
+              <stop offset="100%" stop-color="#7E22CE" stop-opacity="0.65"/>
+            </linearGradient>
+          </defs>
+          <!-- ذراع مثنية لإبراز البايسبس والترايسبس -->
+          <path d="M16 42 C13 30 18 18 28 16 C35 15 41 19 42 25 C36 26 32 30 32 35 C38 35 45 37 47 42 C41 49 23 50 16 42 Z" fill="#1b1332" stroke="#4c3575" stroke-width="1.5"/>
+          <!-- قمة البايسبس المتوهجة -->
+          <path d="M22 33 C22 23 31 19 38 24 C34 28 31 32 31 36 C27 37 24 36 22 33 Z" fill="url(#armGrad)" stroke="#F5D0FE" stroke-width="1.3"/>
+          <path d="M26 27 Q31 24 35 26" stroke="#FFF" stroke-width="1" stroke-opacity="0.65" fill="none"/>
+        </svg>`,
+      core: `
+        <svg viewBox="0 0 64 64" class="w-full h-full drop-shadow-[0_0_8px_rgba(168,85,247,0.45)]">
+          <defs>
+            <linearGradient id="absGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#C084FC" stop-opacity="0.9"/>
+              <stop offset="100%" stop-color="#7E22CE" stop-opacity="0.6"/>
+            </linearGradient>
+          </defs>
+          <rect x="18" y="10" width="28" height="44" rx="9" fill="#1b1332" stroke="#4c3575" stroke-width="1.5"/>
+          <!-- عضلات البطن الستة (Six-Pack) -->
+          <rect x="22" y="15" width="8.5" height="9" rx="2.5" fill="url(#absGrad)" stroke="#E9D5FF" stroke-width="1"/>
+          <rect x="33.5" y="15" width="8.5" height="9" rx="2.5" fill="url(#absGrad)" stroke="#E9D5FF" stroke-width="1"/>
+          <rect x="22" y="27" width="8.5" height="9" rx="2.5" fill="url(#absGrad)" stroke="#E9D5FF" stroke-width="1"/>
+          <rect x="33.5" y="27" width="8.5" height="9" rx="2.5" fill="url(#absGrad)" stroke="#E9D5FF" stroke-width="1"/>
+          <rect x="22" y="39" width="8.5" height="10" rx="2.5" fill="url(#absGrad)" stroke="#E9D5FF" stroke-width="1"/>
+          <rect x="33.5" y="39" width="8.5" height="10" rx="2.5" fill="url(#absGrad)" stroke="#E9D5FF" stroke-width="1"/>
+        </svg>`
+    };
+
+    const muscleGroups = [
+      {
+        id: 'chest', name: 'عضلات الصدر', enName: 'Chest', category: 'upper',
+        exercises: [
+          { name: 'بنش برس بالبار مستوي', sets: 4, reps: 10, weight: 80 },
+          { name: 'بنش مائل بالدمبل', sets: 3, reps: 12, weight: 30 },
+          { name: 'تفتيح كابل عالي', sets: 3, reps: 15, weight: 20 }
+        ]
+      },
+      {
+        id: 'back', name: 'عضلات الظهر', enName: 'Back', category: 'upper',
+        exercises: [
+          { name: 'سحب عالي أمامي واسع', sets: 4, reps: 12, weight: 65 },
+          { name: 'تجديف بالبار منحني', sets: 4, reps: 10, weight: 70 },
+          { name: 'سحب أرضي ضيق', sets: 3, reps: 12, weight: 60 }
+        ]
+      },
+      {
+        id: 'legs', name: 'عضلات الأرجل', enName: 'Legs', category: 'lower',
+        exercises: [
+          { name: 'سكوات حر بالبار', sets: 4, reps: 8, weight: 110 },
+          { name: 'دفع أرجل جهاز (Leg Press)', sets: 4, reps: 12, weight: 180 },
+          { name: 'رفرفة أمامي وخلفي', sets: 3, reps: 15, weight: 45 }
+        ]
+      },
+      {
+        id: 'shoulders', name: 'عضلات الأكتاف', enName: 'Shoulders', category: 'upper',
+        exercises: [
+          { name: 'ضغط كتف بالدمبل جالس', sets: 4, reps: 10, weight: 26 },
+          { name: 'رفرفة جانبي بالدمبل', sets: 4, reps: 15, weight: 12 }
+        ]
+      },
+      {
+        id: 'arms', name: 'الباي والتراي', enName: 'Biceps & Triceps', category: 'arms',
+        exercises: [
+          { name: 'تبادل بايسبس بالدمبل', sets: 3, reps: 12, weight: 16 },
+          { name: 'دفع ترايسبس بالحبل', sets: 3, reps: 15, weight: 25 }
+        ]
+      },
+      {
+        id: 'core', name: 'عضلات البطن', enName: 'Core & Abs', category: 'core',
+        exercises: [
+          { name: 'كرانش بالكابل', sets: 3, reps: 15, weight: 30 },
+          { name: 'رفع أرجل معلق', sets: 3, reps: 12, weight: 0 }
+        ]
+      }
+    ];
+
+    let currentCategory = 'all';
+    let currentSearch = '';
+    let activeMuscleId = null;
+    let editingExerciseIdx = null;
+
+    function setCategoryFilter(cat, btn) {
+      currentCategory = cat;
+      document.querySelectorAll('.filter-chip').forEach(c => {
+        c.className = 'filter-chip shrink-0 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-card border border-borderPurple text-purple-200 hover:border-vivid transition';
+      });
+      btn.className = 'filter-chip active shrink-0 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-vivid text-white purple-glow transition';
+      renderMuscleCards();
+    }
+
+    function filterMuscles(q) {
+      currentSearch = q.trim().toLowerCase();
+      renderMuscleCards();
+    }
+
+    function renderMuscleCards() {
+      const container = document.getElementById('muscle-cards-container');
+      if (!container) return;
+      const filtered = muscleGroups.filter(m => {
+        const matchCat = currentCategory === 'all' || m.category === currentCategory;
+        const matchSearch = !currentSearch ||
+          m.name.toLowerCase().includes(currentSearch) ||
+          m.enName.toLowerCase().includes(currentSearch) ||
+          m.exercises.some(e => e.name.toLowerCase().includes(currentSearch));
+        return matchCat && matchSearch;
+      });
+
+      container.innerHTML = filtered.map(m => `
+        <div onclick="openMuscleModal('${m.id}')" class="rounded-3xl bg-card hover:bg-cardHover border border-borderPurple p-4 flex items-center justify-between cursor-pointer transition soft-card-glow">
+          <div class="flex items-center gap-3.5">
+            <div class="w-14 h-14 rounded-2xl bg-obsidian border border-purple-500/25 p-2 flex items-center justify-center shrink-0">
+              ${muscleSVGs[m.id] || ''}
+            </div>
+            <div>
+              <h3 class="text-sm font-extrabold text-white">${m.name}</h3>
+              <p class="text-[11px] text-purple-300/70">${m.enName} • ${m.exercises.length} تمارين</p>
+            </div>
+          </div>
+          <span class="w-8 h-8 rounded-xl bg-obsidian border border-borderPurple flex items-center justify-center text-lavender text-xs">←</span>
+        </div>
+      `).join('');
+    }
+
+    function openMuscleModal(muscleId) {
+      activeMuscleId = muscleId;
+      editingExerciseIdx = null;
+      document.getElementById('exercise-form-box').classList.add('hidden');
+      const m = muscleGroups.find(x => x.id === muscleId);
+      if (!m) return;
+      document.getElementById('modal-muscle-svg').innerHTML = muscleSVGs[m.id] || '';
+      document.getElementById('modal-muscle-title').textContent = m.name;
+      document.getElementById('modal-muscle-subtitle').textContent = `${m.exercises.length} تمارين مسجلة`;
+      renderModalExercises();
+      document.getElementById('muscle-modal').classList.remove('hidden');
+    }
+
+    function closeMuscleModal() {
+      document.getElementById('muscle-modal').classList.add('hidden');
+    }
+
+    function renderModalExercises() {
+      const m = muscleGroups.find(x => x.id === activeMuscleId);
+      if (!m) return;
+      document.getElementById('modal-muscle-subtitle').textContent = `${m.exercises.length} تمارين مسجلة`;
+      document.getElementById('modal-exercises-list').innerHTML = m.exercises.map((ex, idx) => `
+        <div class="rounded-2xl bg-obsidian border border-borderPurple p-3 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <p class="text-xs font-extrabold text-white truncate">${ex.name}</p>
+            <p class="text-[11px] text-lavender tabular-nums mt-0.5">${ex.sets} مجموعات × ${ex.reps} عدة • ${ex.weight} كجم</p>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button onclick="addLibraryExerciseToToday('${m.id}', ${idx})" title="إضافة لليوم" class="px-2.5 py-1.5 rounded-xl bg-vivid/20 text-lavender text-[11px] font-bold">+ لليوم</button>
+            <button onclick="openEditExerciseForm(${idx})" title="تعديل" class="w-8 h-8 rounded-xl bg-card border border-borderPurple text-purple-200 text-xs">✎</button>
+            <button onclick="deleteLibraryExercise(${idx})" title="حذف" class="w-8 h-8 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-400 text-xs">🗑</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function openNewExerciseForm() {
+      editingExerciseIdx = null;
+      document.getElementById('exercise-form-title').textContent = 'إضافة تمرين جديد';
+      document.getElementById('form-ex-name').value = '';
+      document.getElementById('form-ex-sets').value = '3';
+      document.getElementById('form-ex-reps').value = '12';
+      document.getElementById('form-ex-weight').value = '20';
+      document.getElementById('exercise-form-box').classList.remove('hidden');
+    }
+
+    function openEditExerciseForm(idx) {
+      const m = muscleGroups.find(x => x.id === activeMuscleId);
+      if (!m || !m.exercises[idx]) return;
+      editingExerciseIdx = idx;
+      const ex = m.exercises[idx];
+      document.getElementById('exercise-form-title').textContent = 'تعديل بيانات التمرين';
+      document.getElementById('form-ex-name').value = ex.name;
+      document.getElementById('form-ex-sets').value = ex.sets;
+      document.getElementById('form-ex-reps').value = ex.reps;
+      document.getElementById('form-ex-weight').value = ex.weight;
+      document.getElementById('exercise-form-box').classList.remove('hidden');
+    }
+
+    function cancelExerciseForm() {
+      document.getElementById('exercise-form-box').classList.add('hidden');
+    }
+
+    function saveExerciseForm() {
+      const m = muscleGroups.find(x => x.id === activeMuscleId);
+      if (!m) return;
+      const name = document.getElementById('form-ex-name').value.trim();
+      if (!name) return showToast('اكتب اسم التمرين أولاً');
+      const sets = Math.max(1, parseInt(document.getElementById('form-ex-sets').value) || 3);
+      const reps = Math.max(1, parseInt(document.getElementById('form-ex-reps').value) || 10);
+      const weight = Math.max(0, parseFloat(document.getElementById('form-ex-weight').value) || 0);
+
+      if (editingExerciseIdx !== null) {
+        m.exercises[editingExerciseIdx] = { name, sets, reps, weight };
+        showToast('تم تعديل التمرين بنجاح');
+      } else {
+        m.exercises.push({ name, sets, reps, weight });
+        showToast('تمت إضافة التمرين الجديد');
+      }
+      cancelExerciseForm();
+      renderModalExercises();
+      renderMuscleCards();
+    }
+
+    function deleteLibraryExercise(idx) {
+      const m = muscleGroups.find(x => x.id === activeMuscleId);
+      if (!m) return;
+      m.exercises.splice(idx, 1);
+      renderModalExercises();
+      renderMuscleCards();
+      showToast('تم حذف التمرين من القائمة');
+    }
+
+    // تمارين اليوم في المؤقت (كل تمرين بمجموعاته المستقلة)
+    let dailyExercises = [
+      {
+        name: 'بنش برس بالبار مستوي',
+        muscle: 'الصدر',
+        defaultWeight: 80,
+        defaultReps: 10,
+        sets: [
+          { weight: 70, reps: 12, completed: true },
+          { weight: 80, reps: 10, completed: false },
+          { weight: 85, reps: 8, completed: false }
+        ]
+      },
+      {
+        name: 'بنش مائل بالدمبل',
+        muscle: 'الصدر',
+        defaultWeight: 30,
+        defaultReps: 12,
+        sets: [
+          { weight: 28, reps: 12, completed: false },
+          { weight: 30, reps: 10, completed: false },
+          { weight: 30, reps: 10, completed: false }
+        ]
+      },
+      {
+        name: 'دفع ترايسبس بالحبل',
+        muscle: 'الذراعين',
+        defaultWeight: 25,
+        defaultReps: 15,
+        sets: [
+          { weight: 20, reps: 15, completed: false },
+          { weight: 25, reps: 12, completed: false },
+          { weight: 25, reps: 12, completed: false }
+        ]
+      }
+    ];
+    let activeDailyIndex = 0;
+
+    function addLibraryExerciseToToday(muscleId, exIdx) {
+      const m = muscleGroups.find(x => x.id === muscleId);
+      if (!m || !m.exercises[exIdx]) return;
+      const ex = m.exercises[exIdx];
+      dailyExercises.push({
+        name: ex.name,
+        muscle: m.name,
+        defaultWeight: ex.weight,
+        defaultReps: ex.reps,
+        sets: Array.from({ length: ex.sets }, () => ({
+          weight: ex.weight,
+          reps: ex.reps,
+          completed: false
+        }))
+      });
+      activeDailyIndex = dailyExercises.length - 1;
+      renderDailyExercises();
+      closeMuscleModal();
+      switchTab('timer');
+      showToast(`تمت إضافة "${ex.name}" لتمارين اليوم`);
+    }
+
+    function renderDailyExercises() {
+      const setsContainer = document.getElementById('sets-list');
+      const dailyContainer = document.getElementById('daily-exercises-list');
+      if (!setsContainer || !dailyContainer) return;
+
+      if (dailyExercises.length === 0) {
+        document.getElementById('active-exercise-title').textContent = 'لا يوجد تمرين محدد';
+        document.getElementById('active-exercise-counter').textContent = '0 / 0';
+        setsContainer.innerHTML = `<p class="text-xs text-center text-purple-300/60 py-3">أضف تمريناً من الأسفل للبدء</p>`;
+        dailyContainer.innerHTML = '';
+        return;
+      }
+
+      if (activeDailyIndex >= dailyExercises.length) activeDailyIndex = 0;
+      const activeEx = dailyExercises[activeDailyIndex];
+
+      document.getElementById('active-exercise-title').textContent = activeEx.name;
+      document.getElementById('active-exercise-counter').textContent = `تمرين ${activeDailyIndex + 1} / ${dailyExercises.length}`;
+      document.getElementById('active-sets-goal').textContent = `الهدف: ${activeEx.sets.length} × ${activeEx.defaultReps}`;
+
+      // رسم مجموعات التمرين النشط
+      setsContainer.innerHTML = activeEx.sets.map((s, idx) => `
+        <div class="grid grid-cols-12 items-center gap-1.5 bg-obsidian border ${s.completed ? 'border-emerald-500/40 bg-emerald-950/15' : 'border-borderPurple'} rounded-2xl p-2 text-center">
+          <div class="col-span-2 text-xs font-extrabold text-lavender tabular-nums">#${idx + 1}</div>
+          <div class="col-span-3">
+            <input type="number" value="${s.weight}" oninput="updateSetField(${idx}, 'weight', this.value)" class="w-full bg-card border border-borderPurple rounded-xl py-1.5 text-center text-xs font-bold text-white tabular-nums outline-none focus:border-vivid" />
+          </div>
+          <div class="col-span-3">
+            <input type="number" value="${s.reps}" oninput="updateSetField(${idx}, 'reps', this.value)" class="w-full bg-card border border-borderPurple rounded-xl py-1.5 text-center text-xs font-bold text-white tabular-nums outline-none focus:border-vivid" />
+          </div>
+          <div class="col-span-2 flex justify-center">
+            <button onclick="toggleSetCheck(${idx})" class="w-8 h-8 rounded-xl flex items-center justify-center transition ${s.completed ? 'bg-emerald-500 text-white' : 'bg-card border border-borderPurple text-purple-300/60'}">✓</button>
+          </div>
+          <div class="col-span-2 flex justify-center">
+            <button onclick="deleteSetRow(${idx})" class="w-8 h-8 rounded-xl bg-rose-500/10 text-rose-400 hover:bg-rose-500/20 text-xs">✕</button>
+          </div>
+        </div>
+      `).join('');
+
+      // رسم قائمة تمارين اليوم
+      dailyContainer.innerHTML = dailyExercises.map((ex, idx) => {
+        const doneCount = ex.sets.filter(s => s.completed).length;
+        const totalCount = ex.sets.length;
+        const allDone = totalCount > 0 && doneCount === totalCount;
+        const maxWeight = totalCount > 0 ? Math.max(...ex.sets.map(s => Number(s.weight) || 0)) : ex.defaultWeight;
+        const isCurrent = idx === activeDailyIndex;
+
+        return `
+          <div onclick="selectDailyExercise(${idx})" class="rounded-2xl p-3 border cursor-pointer transition flex items-center justify-between gap-2 ${isCurrent ? 'bg-vivid/15 border-vivid' : 'bg-obsidian border-borderPurple hover:border-purple-500/40'}">
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-2">
+                <span class="w-5 h-5 rounded-lg text-[10px] font-extrabold flex items-center justify-center tabular-nums ${isCurrent ? 'bg-vivid text-white' : 'bg-card text-lavender'}">${idx + 1}</span>
+                <p class="text-xs font-extrabold text-white truncate">${ex.name}</p>
+              </div>
+              <div class="flex items-center gap-2 mt-1 pr-7 text-[10px] tabular-nums">
+                <span class="${allDone ? 'text-emerald-400 font-bold' : 'text-lavender'}">${doneCount}/${totalCount} مجموعات ${allDone ? '✓' : ''}</span>
+                <span class="text-purple-300/50">•</span>
+                <span class="text-purple-300/80">أعلى وزن: ${maxWeight} كجم</span>
+              </div>
+            </div>
+            <button onclick="event.stopPropagation(); deleteDailyExercise(${idx})" title="حذف التمرين" class="w-8 h-8 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-400 hover:bg-rose-500/25 text-xs shrink-0">🗑</button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function selectDailyExercise(idx) {
+      activeDailyIndex = idx;
+      renderDailyExercises();
+    }
+
+    function deleteDailyExercise(idx) {
+      dailyExercises.splice(idx, 1);
+      if (activeDailyIndex >= dailyExercises.length) {
+        activeDailyIndex = Math.max(0, dailyExercises.length - 1);
+      }
+      renderDailyExercises();
+      showToast('تم حذف التمرين من جلسة اليوم');
+    }
+
+    function toggleAddDailyModal(show) {
+      const modal = document.getElementById('add-daily-modal');
+      if (!show) {
+        modal.classList.add('hidden');
+        return;
+      }
+      const picker = document.getElementById('all-exercises-picker');
+      picker.innerHTML = muscleGroups.flatMap(m =>
+        m.exercises.map((ex, exIdx) => `
+          <div onclick="addLibraryExerciseToToday('${m.id}', ${exIdx}); toggleAddDailyModal(false);" class="rounded-2xl bg-obsidian border border-borderPurple hover:border-vivid p-3 flex items-center justify-between cursor-pointer">
+            <div>
+              <p class="text-xs font-extrabold text-white">${ex.name}</p>
+              <span class="text-[10px] text-purple-300/70">${m.name} • ${ex.sets} × ${ex.reps}</span>
+            </div>
+            <span class="text-xs font-bold text-vivid">+ إضافة</span>
+          </div>
+        `)
+      ).join('');
+      modal.classList.remove('hidden');
+    }
+
+    // بيانات أرشيف الأيام الفعلية التي تم التمرين فيها فقط
+    const workoutHistory = [
+      {
+        date: '5/11',
+        dayName: 'الخميس',
+        title: 'بنش وضهر (Push/Pull)',
+        duration: '62 دقيقة',
+        totalVolume: '7,840 كجم',
+        exercises: [
+          {
+            name: 'بنش برس بالبار مستوي',
+            muscle: 'الصدر',
+            sets: [
+              { weight: 70, reps: 12 },
+              { weight: 85, reps: 10 },
+              { weight: 95, reps: 8 },
+              { weight: 100, reps: 6 }
+            ]
+          },
+          {
+            name: 'سحب عالي أمامي واسع',
+            muscle: 'الظهر',
+            sets: [
+              { weight: 55, reps: 12 },
+              { weight: 65, reps: 10 },
+              { weight: 75, reps: 8 }
+            ]
+          },
+          {
+            name: 'تفتيح بالدمبل مائل',
+            muscle: 'الصدر',
+            sets: [
+              { weight: 24, reps: 12 },
+              { weight: 28, reps: 10 },
+              { weight: 28, reps: 10 }
+            ]
+          }
+        ]
+      },
+      {
+        date: '2/11',
+        dayName: 'الإثنين',
+        title: 'أرجل وأكتاف',
+        duration: '58 دقيقة',
+        totalVolume: '9,210 كجم',
+        exercises: [
+          {
+            name: 'سكوات حر بالبار',
+            muscle: 'الأرجل',
+            sets: [
+              { weight: 90, reps: 10 },
+              { weight: 110, reps: 8 },
+              { weight: 125, reps: 6 }
+            ]
+          },
+          {
+            name: 'ضغط كتف بالدمبل',
+            muscle: 'الأكتاف',
+            sets: [
+              { weight: 22, reps: 12 },
+              { weight: 26, reps: 10 },
+              { weight: 28, reps: 8 }
+            ]
+          }
+        ]
+      },
+      {
+        date: '30/10',
+        dayName: 'الجمعة',
+        title: 'ذراعين وبطن',
+        duration: '45 دقيقة',
+        totalVolume: '4,320 كجم',
+        exercises: [
+          {
+            name: 'تبادل بايسبس بالدمبل',
+            muscle: 'الذراعين',
+            sets: [
+              { weight: 14, reps: 12 },
+              { weight: 16, reps: 10 },
+              { weight: 18, reps: 8 }
+            ]
+          },
+          {
+            name: 'دفع ترايسبس بالحبل',
+            muscle: 'الذراعين',
+            sets: [
+              { weight: 20, reps: 15 },
+              { weight: 25, reps: 12 },
+              { weight: 30, reps: 10 }
+            ]
+          }
+        ]
+      }
+    ];
+    let selectedHistoryIndex = 0;
+
+    function renderWorkoutHistory() {
+      const datesRow = document.getElementById('history-dates-row');
+      const detailsBox = document.getElementById('history-day-details');
+      if (!datesRow || !detailsBox) return;
+
+      datesRow.innerHTML = workoutHistory.map((item, idx) => {
+        const active = idx === selectedHistoryIndex;
+        return `
+          <button onclick="selectHistoryDay(${idx})" class="shrink-0 px-3.5 py-2 rounded-2xl border text-right transition ${active ? 'bg-vivid text-white border-vivid purple-glow' : 'bg-obsidian border-borderPurple text-purple-200 hover:border-vivid/50'}">
+            <div class="flex items-center gap-1.5">
+              <span class="text-xs font-black tabular-nums">${item.date}</span>
+              <span class="text-[10px] ${active ? 'text-white/90' : 'text-purple-300/70'}">• ${item.dayName}</span>
+            </div>
+            <p class="text-[10px] font-bold mt-0.5 ${active ? 'text-white' : 'text-lavender'}">${item.title}</p>
+          </button>
+        `;
+      }).join('');
+
+      const session = workoutHistory[selectedHistoryIndex];
+      if (!session) return;
+
+      detailsBox.innerHTML = `
+        <div class="rounded-2xl bg-gradient-to-l from-vivid/20 to-electric/10 border border-vivid/35 p-3 flex items-center justify-between">
+          <div>
+            <p class="text-xs font-extrabold text-white">${session.title}</p>
+            <span class="text-[10px] text-purple-200/80">${session.dayName} ${session.date} • المدة ${session.duration}</span>
+          </div>
+          <div class="text-left">
+            <span class="block text-[9px] text-purple-300/70">إجمالي الحجم</span>
+            <span class="text-xs font-black text-lavender tabular-nums">${session.totalVolume}</span>
+          </div>
+        </div>
+
+        <div class="space-y-2.5">
+          ${session.exercises.map((ex, i) => {
+            const maxW = Math.max(...ex.sets.map(s => s.weight));
+            return `
+              <div class="rounded-2xl bg-obsidian border border-borderPurple p-3.5 space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <span class="w-6 h-6 rounded-lg bg-vivid/20 text-vivid text-xs font-extrabold flex items-center justify-center tabular-nums shrink-0">${i + 1}</span>
+                    <div class="min-w-0">
+                      <p class="text-xs font-extrabold text-white truncate">${ex.name}</p>
+                      <span class="text-[10px] text-purple-300/70">${ex.muscle} • ${ex.sets.length} مجموعات</span>
+                    </div>
+                  </div>
+                  <div class="text-left shrink-0 bg-card border border-vivid/35 px-2.5 py-1 rounded-xl">
+                    <span class="block text-[9px] text-purple-300/70">أعلى وزن</span>
+                    <span class="text-xs font-black text-lavender tabular-nums">${maxW} كجم</span>
+                  </div>
+                </div>
+
+                <!-- جدول منظم لعرض المجموعات والأوزان والعدات بوضوح -->
+                <div class="rounded-xl bg-card/70 border border-borderPurple/70 overflow-hidden">
+                  <div class="grid grid-cols-3 text-[10px] font-bold text-purple-300/70 bg-card px-2.5 py-1.5 border-b border-borderPurple/60 text-center">
+                    <span>المجموعة</span>
+                    <span>الوزن</span>
+                    <span>العدات</span>
+                  </div>
+                  <div class="divide-y divide-borderPurple/40">
+                    ${ex.sets.map((s, sIdx) => {
+                      const isPeak = s.weight === maxW;
+                      return `
+                        <div class="grid grid-cols-3 items-center px-2.5 py-1.5 text-center text-[11px] tabular-nums ${isPeak ? 'bg-vivid/10' : ''}">
+                          <span class="font-bold text-lavender">المجموعة ${sIdx + 1}</span>
+                          <span class="font-extrabold ${isPeak ? 'text-white' : 'text-purple-100'}">${s.weight} كجم ${isPeak ? '🔥' : ''}</span>
+                          <span class="font-semibold text-purple-200">${s.reps} عدة</span>
+                        </div>
+                      `;
+                    }).join('')}
+                  </div>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    function selectHistoryDay(idx) {
+      selectedHistoryIndex = idx;
+      renderWorkoutHistory();
+    }
+
+    // منطق المؤقت التفاعلي
+    let totalSeconds = 90;
+    let remainingSeconds = 90;
+    let timerInterval = null;
+    const circumference = 2 * Math.PI * 68; // 427.25
+
+    function updateTimerUI() {
+      const mins = String(Math.floor(remainingSeconds / 60)).padStart(2, '0');
+      const secs = String(remainingSeconds % 60).padStart(2, '0');
+      document.getElementById('timer-display').textContent = `${mins}:${secs}`;
+
+      const ratio = totalSeconds > 0 ? remainingSeconds / totalSeconds : 0;
+      const offset = circumference * (1 - ratio);
+      document.getElementById('timer-progress-ring').style.strokeDashoffset = offset;
+    }
+
+    function toggleTimer() {
+      const btn = document.getElementById('timer-toggle-btn');
+      const status = document.getElementById('timer-status');
+
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+        btn.textContent = 'استئناف';
+        status.textContent = 'متوقف مؤقتاً';
+      } else {
+        if (remainingSeconds <= 0) {
+          remainingSeconds = totalSeconds;
+        }
+        btn.textContent = 'إيقاف مؤقت';
+        status.textContent = 'جاري حساب فترة الراحة...';
+        timerInterval = setInterval(() => {
+          if (remainingSeconds > 0) {
+            remainingSeconds--;
+            updateTimerUI();
+          } else {
+            clearInterval(timerInterval);
+            timerInterval = null;
+            btn.textContent = 'بدء المؤقت';
+            status.textContent = 'انتهت الراحة! ابدأ المجموعة التالية 🔥';
+            showToast('⏰ انتهت فترة الراحة! استعد للمجموعة التالية');
+          }
+        }, 1000);
+      }
+    }
+
+    function resetTimer() {
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+      }
+      totalSeconds = 90;
+      remainingSeconds = 90;
+      document.getElementById('timer-toggle-btn').textContent = 'بدء المؤقت';
+      document.getElementById('timer-status').textContent = 'جاهز للعد التنازلي';
+      updateTimerUI();
+    }
+
+    function adjustTimer(delta) {
+      remainingSeconds = Math.max(5, remainingSeconds + delta);
+      if (remainingSeconds > totalSeconds) {
+        totalSeconds = remainingSeconds;
+      }
+      updateTimerUI();
+    }
+
+    // التفاعل مع جدول المجموعات وحفظ الحالة لكل تمرين بشكل مستقل
+    function updateSetField(setIdx, field, rawVal) {
+      const activeEx = dailyExercises[activeDailyIndex];
+      if (!activeEx || !activeEx.sets[setIdx]) return;
+      const parsed = parseFloat(rawVal);
+      activeEx.sets[setIdx][field] = isNaN(parsed) ? 0 : parsed;
+      // تحديث أعلى وزن معروض في قائمة تمارين اليوم بدون إعادة رسم حقول الإدخال أثناء الكتابة
+      updateDailyExerciseRowBadge(activeDailyIndex);
+    }
+
+    function updateDailyExerciseRowBadge(exIdx) {
+      const container = document.getElementById('daily-exercises-list');
+      const ex = dailyExercises[exIdx];
+      if (!container || !ex || !container.children[exIdx]) return;
+      const totalSets = ex.sets.length;
+      const maxWeight = totalSets > 0 ? Math.max(...ex.sets.map(s => Number(s.weight) || 0)) : ex.defaultWeight;
+      const weightSpan = container.children[exIdx].querySelector('span:last-child');
+      if (weightSpan && weightSpan.textContent.includes('أعلى وزن:')) {
+        weightSpan.textContent = `أعلى وزن: ${maxWeight} كجم`;
+      }
+    }
+
+    function toggleSetCheck(setIdx) {
+      const activeEx = dailyExercises[activeDailyIndex];
+      if (!activeEx || !activeEx.sets[setIdx]) return;
+
+      const nextState = !activeEx.sets[setIdx].completed;
+      activeEx.sets[setIdx].completed = nextState;
+
+      if (nextState) {
+        // تشغيل المؤقت تلقائياً عند إنهاء مجموعة
+        if (!timerInterval) {
+          resetTimer();
+          toggleTimer();
+        }
+        const allDone = activeEx.sets.every(s => s.completed);
+        if (allDone) {
+          showToast(`عاش يا بطل! أتممت جميع مجموعات "${activeEx.name}" 🔥`);
+        }
+      }
+
+      renderDailyExercises();
+    }
+
+    function addNewSet() {
+      const activeEx = dailyExercises[activeDailyIndex];
+      if (!activeEx) {
+        showToast('أضف تمريناً لليوم أولاً');
+        return;
+      }
+      const lastSet = activeEx.sets[activeEx.sets.length - 1];
+      activeEx.sets.push({
+        weight: lastSet ? lastSet.weight : activeEx.defaultWeight,
+        reps: lastSet ? lastSet.reps : activeEx.defaultReps,
+        completed: false
+      });
+      renderDailyExercises();
+      showToast('تمت إضافة مجموعة جديدة للتمرين');
+    }
+
+    function deleteSetRow(setIdx) {
+      const activeEx = dailyExercises[activeDailyIndex];
+      if (!activeEx || !activeEx.sets[setIdx]) return;
+      activeEx.sets.splice(setIdx, 1);
+      renderDailyExercises();
+      showToast('تم حذف المجموعة');
+    }
+
+    // إشعار داخلي سريع
+    let toastTimeout = null;
+    function showToast(msg) {
+      const toast = document.getElementById('phone-toast');
+      toast.textContent = msg;
+      toast.classList.remove('hidden');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toast.classList.add('hidden');
+      }, 2800);
+    }
+
+    // تهيئة أولية
+    renderMuscleCards();
+    renderDailyExercises();
+    renderWorkoutHistory();
+    updateTimerUI();
+  </script>
+</body>
+</html>

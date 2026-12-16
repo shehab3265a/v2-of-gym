@@ -1,0 +1,33 @@
+<resources>
+    <string name="app_name">Gym Tracker</string>
+    <string name="nav_home">الرئيسية</string>
+    <string name="nav_today">تمارين اليوم</string>
+    <string name="nav_packages">الباكدجات</string>
+    <string name="nav_history">السجل</string>
+    <string name="start_now">بدء الآن</string>
+    <string name="rest_day">يوم راحة</string>
+    <string name="active_today">نشط اليوم</string>
+    <string name="not_trained_yet">لم تتمرن بعد</string>
+    <string name="current_streak">الاستريك الحالي</string>
+    <string name="weekly_commitment">التزام الأسبوع</string>
+    <string name="total_volume">إجمالي الأوزان</string>
+    <string name="workout_days">أيام التمرين</string>
+    <string name="rest_timer_title">مؤقت الراحة</string>
+    <string name="custom_timer">مخصص</string>
+    <string name="add_set">+ مجموعة</string>
+    <string name="add_exercise">إضافة تمرين</string>
+    <string name="add_package_to_today">إضافة الباكدج لتمارين اليوم</string>
+    <string name="new_package">باكدج جديد</string>
+    <string name="new_exercise">تمرين جديد</string>
+    <string name="confirm_delete_title">تأكيد الحذف</string>
+    <string name="confirm">تأكيد</string>
+    <string name="cancel">إلغاء</string>
+    <string name="save">حفظ</string>
+    <string name="kg_unit">كجم</string>
+    <string name="reps_unit">تكرار</string>
+    <string name="splash_brand_title">FitPulse</string>
+    <string name="splash_brand_subtitle">WORKOUT &amp; STRENGTH TRACKER</string>
+    <string name="splash_loading_label">Loading your workouts...</string>
+    <string name="splash_developed_by_prefix">Developed by</string>
+    <string name="splash_developer_name">Eng. Shehab</string>
+</resources>

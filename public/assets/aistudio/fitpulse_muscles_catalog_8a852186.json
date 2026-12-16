@@ -1,0 +1,365 @@
+{
+  "app": "FitPulse",
+  "version": "1.0.0",
+  "localeDefault": "ar",
+  "anatomyView": "front_and_back",
+  "heatmapColorScale": {
+    "none": "#252A3D",
+    "low": "#6B21A8",
+    "medium": "#A855F7",
+    "high": "#E879F9",
+    "peak": "#F5D0FE"
+  },
+  "muscleGroups": [
+    {
+      "id": "chest",
+      "nameAr": "الصدر",
+      "nameEn": "Chest",
+      "anatomicalName": "Pectoralis Major",
+      "view": "front",
+      "svgGroupId": "group-chest",
+      "defaultRecoveryHours": 48,
+      "subRegions": [
+        {
+          "id": "chest_upper",
+          "nameAr": "الصدر العلوي",
+          "nameEn": "Upper Chest",
+          "anatomicalHead": "Clavicular Head",
+          "fiberDirection": "downward_and_lateral",
+          "primaryFunction": "ثني الكتف للأمام والرفع المائل والتقريب الأفقي العلوي",
+          "sampleExercises": [
+            "Incline Barbell Bench Press",
+            "Incline Dumbbell Press",
+            "Low-to-High Cable Fly"
+          ]
+        },
+        {
+          "id": "chest_middle",
+          "nameAr": "الصدر الأوسط",
+          "nameEn": "Middle Chest",
+          "anatomicalHead": "Sternocostal Mid Fibers",
+          "fiberDirection": "horizontal",
+          "primaryFunction": "التقريب الأفقي للذراع والدفع المستقيم",
+          "sampleExercises": [
+            "Flat Barbell Bench Press",
+            "Flat Dumbbell Press",
+            "Pec Deck / Cable Fly"
+          ]
+        },
+        {
+          "id": "chest_lower",
+          "nameAr": "الصدر السفلي",
+          "nameEn": "Lower Chest",
+          "anatomicalHead": "Costal / Inferior Fibers",
+          "fiberDirection": "upward_and_lateral",
+          "primaryFunction": "خفض الذراع المرفوع وتقريبها للأسفل والداخل",
+          "sampleExercises": [
+            "Decline Bench Press",
+            "Chest Dips",
+            "High-to-Low Cable Fly"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "biceps",
+      "nameAr": "البايسبس",
+      "nameEn": "Biceps",
+      "anatomicalName": "Biceps Brachii",
+      "view": "front",
+      "svgGroupId": "group-biceps",
+      "defaultRecoveryHours": 48,
+      "subRegions": [
+        {
+          "id": "biceps_short",
+          "nameAr": "الرأس القصير",
+          "nameEn": "Short Head",
+          "anatomicalHead": "Medial / Inner Head",
+          "fiberDirection": "vertical_medial",
+          "primaryFunction": "زيادة سُمك وعرض الذراع الداخلي والمساعدة في ثني الكوع",
+          "sampleExercises": [
+            "Preacher Curl",
+            "Spider Curl",
+            "Concentration Curl"
+          ]
+        },
+        {
+          "id": "biceps_long",
+          "nameAr": "الرأس الطويل",
+          "nameEn": "Long Head",
+          "anatomicalHead": "Lateral / Outer Head (Peak)",
+          "fiberDirection": "vertical_lateral",
+          "primaryFunction": "بناء قمة العضلة (Peak) وارتفاعها وثني الكوع",
+          "sampleExercises": [
+            "Incline Dumbbell Curl",
+            "Drag Curl",
+            "Close-Grip Barbell Curl"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "triceps",
+      "nameAr": "الترايسبس",
+      "nameEn": "Triceps",
+      "anatomicalName": "Triceps Brachii",
+      "view": "back",
+      "svgGroupId": "group-triceps",
+      "defaultRecoveryHours": 48,
+      "subRegions": [
+        {
+          "id": "triceps_long",
+          "nameAr": "الرأس الطويل",
+          "nameEn": "Long Head",
+          "anatomicalHead": "Long Head (Crosses Shoulder Joint)",
+          "fiberDirection": "longitudinal_posterior",
+          "primaryFunction": "مدّ الكوع واستهداف التمديد فوق الرأس حيث يمتد على مفصل الكتف",
+          "sampleExercises": [
+            "Overhead Cable Extension",
+            "Skull Crushers",
+            "Seated Overhead Dumbbell Extension"
+          ]
+        },
+        {
+          "id": "triceps_lateral",
+          "nameAr": "الرأس الجانبي",
+          "nameEn": "Lateral Head",
+          "anatomicalHead": "Lateral Head",
+          "fiberDirection": "lateral_to_olecranon",
+          "primaryFunction": "مدّ الكوع وإعطاء الاستدارة الخارجية الواضحة للذراع",
+          "sampleExercises": [
+            "Rope Pushdown",
+            "Straight Bar Pushdown",
+            "Close-Grip Bench Press"
+          ]
+        },
+        {
+          "id": "triceps_medial",
+          "nameAr": "الرأس الداخلي",
+          "nameEn": "Medial Head",
+          "anatomicalHead": "Medial Head",
+          "fiberDirection": "deep_distal",
+          "primaryFunction": "مدّ الكوع في جميع الزوايا خاصة عند القفل النهائي",
+          "sampleExercises": [
+            "Reverse-Grip Pushdown",
+            "Cable Kickbacks",
+            "Diamond Push-ups"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "shoulders",
+      "nameAr": "الأكتاف",
+      "nameEn": "Shoulders",
+      "anatomicalName": "Deltoid",
+      "view": "front_and_back",
+      "svgGroupId": "group-shoulders",
+      "defaultRecoveryHours": 48,
+      "subRegions": [
+        {
+          "id": "delt_front",
+          "nameAr": "الكتف الأمامي",
+          "nameEn": "Front Delt",
+          "anatomicalHead": "Anterior Deltoid",
+          "fiberDirection": "anterior_convergent",
+          "primaryFunction": "رفع الذراع للأمام والثني الأمامي",
+          "sampleExercises": [
+            "Overhead Barbell Press",
+            "Seated Dumbbell Shoulder Press",
+            "Front Dumbbell Raise"
+          ]
+        },
+        {
+          "id": "delt_side",
+          "nameAr": "الكتف الجانبي",
+          "nameEn": "Side Delt",
+          "anatomicalHead": "Lateral Deltoid",
+          "fiberDirection": "multipennate_lateral",
+          "primaryFunction": "إبعاد الذراع للجانب وإعطاء عرض الكتف",
+          "sampleExercises": [
+            "Dumbbell Lateral Raise",
+            "Cable Lateral Raise",
+            "Machine Lateral Raise"
+          ]
+        },
+        {
+          "id": "delt_rear",
+          "nameAr": "الكتف الخلفي",
+          "nameEn": "Rear Delt",
+          "anatomicalHead": "Posterior Deltoid",
+          "fiberDirection": "posterior_convergent",
+          "primaryFunction": "سحب الذراع للخلف والدوران الخارجي للكتف",
+          "sampleExercises": [
+            "Reverse Pec Deck",
+            "Rear Delt Cable Fly",
+            "Bent-Over Rear Delt Raise"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "back",
+      "nameAr": "الظهر",
+      "nameEn": "Back",
+      "anatomicalName": "Latissimus Dorsi, Trapezius & Erector Spinae",
+      "view": "back",
+      "svgGroupId": "group-back",
+      "defaultRecoveryHours": 72,
+      "subRegions": [
+        {
+          "id": "back_lats",
+          "nameAr": "المجنص (اللاتس)",
+          "nameEn": "Lats",
+          "anatomicalHead": "Latissimus Dorsi",
+          "fiberDirection": "inferomedial_to_humerus",
+          "primaryFunction": "سحب الذراع للأسفل وللخلف وبناء شكل الـ V-Taper",
+          "sampleExercises": [
+            "Lat Pulldown",
+            "Pull-Ups",
+            "Single-Arm Dumbbell Row"
+          ]
+        },
+        {
+          "id": "back_traps",
+          "nameAr": "الترابيس ووسط الظهر",
+          "nameEn": "Traps & Mid Back",
+          "anatomicalHead": "Trapezius & Rhomboids",
+          "fiberDirection": "ascending_transverse_descending",
+          "primaryFunction": "رفع لوح الكتف وتقريبه وخفضه وتثبيت العمود الفقري",
+          "sampleExercises": [
+            "Barbell Shrugs",
+            "Seated Cable Row",
+            "Chest-Supported Row"
+          ]
+        },
+        {
+          "id": "back_lower",
+          "nameAr": "أسفل الظهر",
+          "nameEn": "Lower Back",
+          "anatomicalHead": "Erector Spinae",
+          "fiberDirection": "vertical_paraspinal",
+          "primaryFunction": "مدّ الجذع وتثبيت العمود الفقري أثناء السحب والرفع",
+          "sampleExercises": [
+            "Romanian Deadlift",
+            "Back Extensions",
+            "Rack Pulls"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "abs",
+      "nameAr": "البطن",
+      "nameEn": "Abs",
+      "anatomicalName": "Rectus Abdominis & Obliques",
+      "view": "front",
+      "svgGroupId": "group-abs",
+      "defaultRecoveryHours": 36,
+      "subRegions": [
+        {
+          "id": "abs_upper",
+          "nameAr": "البطن العلوي والأوسط",
+          "nameEn": "Upper & Mid Abs",
+          "anatomicalHead": "Superior Rectus Abdominis",
+          "fiberDirection": "vertical",
+          "primaryFunction": "تقريب القفص الصدري نحو الحوض وثني الجذع للأمام",
+          "sampleExercises": [
+            "Cable Crunch",
+            "Ab Crunch Machine",
+            "Decline Sit-Ups"
+          ]
+        },
+        {
+          "id": "abs_lower",
+          "nameAr": "البطن السفلي",
+          "nameEn": "Lower Abs",
+          "anatomicalHead": "Inferior Rectus Abdominis",
+          "fiberDirection": "vertical",
+          "primaryFunction": "رفع الحوض للأمام وثني الجزء السفلي للعمود الفقري",
+          "sampleExercises": [
+            "Hanging Leg Raise",
+            "Captain's Chair Knee Raise",
+            "Reverse Crunch"
+          ]
+        },
+        {
+          "id": "abs_obliques",
+          "nameAr": "الخواصر والمنشارية",
+          "nameEn": "Obliques & Serratus",
+          "anatomicalHead": "External/Internal Obliques & Serratus Anterior",
+          "fiberDirection": "diagonal_inferomedial",
+          "primaryFunction": "لف الجذع والثني الجانبي وتثبيت لوح الكتف للأمام",
+          "sampleExercises": [
+            "Russian Twist",
+            "Woodchoppers",
+            "Side Plank"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "legs",
+      "nameAr": "الأرجل",
+      "nameEn": "Legs",
+      "anatomicalName": "Quadriceps, Hamstrings, Gluteus & Gastrocnemius",
+      "view": "front_and_back",
+      "svgGroupId": "group-legs",
+      "defaultRecoveryHours": 72,
+      "subRegions": [
+        {
+          "id": "legs_quads",
+          "nameAr": "الأفخاذ الأمامية (الكوادس)",
+          "nameEn": "Quads",
+          "anatomicalHead": "Rectus Femoris, Vastus Lateralis & Vastus Medialis",
+          "fiberDirection": "anterior_thigh",
+          "primaryFunction": "مدّ الركبة والمساعدة في ثني الورك",
+          "sampleExercises": [
+            "Barbell Back Squat",
+            "Leg Press",
+            "Leg Extension"
+          ]
+        },
+        {
+          "id": "legs_hamstrings",
+          "nameAr": "الخلفيات",
+          "nameEn": "Hamstrings",
+          "anatomicalHead": "Biceps Femoris, Semitendinosus & Semimembranosus",
+          "fiberDirection": "posterior_thigh",
+          "primaryFunction": "ثني الركبة ومدّ الورك",
+          "sampleExercises": [
+            "Lying Leg Curl",
+            "Seated Leg Curl",
+            "Romanian Deadlift"
+          ]
+        },
+        {
+          "id": "legs_glutes",
+          "nameAr": "المؤخرة",
+          "nameEn": "Glutes",
+          "anatomicalHead": "Gluteus Maximus, Medius & Minimus",
+          "fiberDirection": "gluteal_region",
+          "primaryFunction": "مدّ الورك وإبعاد الفخذ وتثبيت الحوض",
+          "sampleExercises": [
+            "Barbell Hip Thrust",
+            "Bulgarian Split Squat",
+            "Glute Kickback"
+          ]
+        },
+        {
+          "id": "legs_calves",
+          "nameAr": "السمانة",
+          "nameEn": "Calves",
+          "anatomicalHead": "Gastrocnemius & Soleus",
+          "fiberDirection": "posterior_lower_leg",
+          "primaryFunction": "الوقوف على أطراف الأصابع ومدّ الكاحل للأسفل",
+          "sampleExercises": [
+            "Standing Calf Raise",
+            "Seated Calf Raise",
+            "Leg Press Calf Raise"
+          ]
+        }
+      ]
+    }
+  ]
+}
