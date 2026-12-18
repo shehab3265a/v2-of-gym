@@ -52,13 +52,16 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 import com.example.core.database.ExerciseEntity
 import com.example.core.database.FlatWorkoutSetRow
 import com.example.core.utils.DateStreakUtils
@@ -817,6 +820,32 @@ private fun CompactSetNumberField(
     isDecimal: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    var textFieldValue by remember {
+        mutableStateOf(TextFieldValue(text = value, selection = TextRange(value.length)))
+    }
+    var isFocused by remember { mutableStateOf(false) }
+
+    LaunchedEffect(value) {
+        if (textFieldValue.text != value) {
+            textFieldValue = if (isFocused) {
+                TextFieldValue(text = value, selection = TextRange(0, value.length))
+            } else {
+                TextFieldValue(text = value, selection = TextRange(value.length))
+            }
+        }
+    }
+
+    LaunchedEffect(isFocused) {
+        if (isFocused) {
+            // Delay slightly so Compose's pointer tap cursor placement settles before selecting all digits
+            delay(40L)
+            val currentText = textFieldValue.text
+            if (currentText.isNotEmpty()) {
+                textFieldValue = textFieldValue.copy(selection = TextRange(0, currentText.length))
+            }
+        }
+    }
+
     Box(
         modifier = modifier
             .height(36.dp)
@@ -826,8 +855,27 @@ private fun CompactSetNumberField(
         contentAlignment = Alignment.Center,
     ) {
         BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
+            value = textFieldValue,
+            onValueChange = { next ->
+                val rawText = next.text
+                if (rawText == textFieldValue.text) {
+                    textFieldValue = next
+                } else {
+                    val clean = if (isDecimal) {
+                        rawText.filter { it.isDigit() || it == '.' }
+                    } else {
+                        rawText.filter { it.isDigit() }
+                    }
+                    if (!isDecimal || clean.count { it == '.' } <= 1) {
+                        textFieldValue = if (clean == rawText) {
+                            next
+                        } else {
+                            TextFieldValue(text = clean, selection = TextRange(clean.length))
+                        }
+                        onValueChange(clean)
+                    }
+                }
+            },
             enabled = enabled,
             readOnly = !enabled,
             singleLine = true,
@@ -836,7 +884,19 @@ private fun CompactSetNumberField(
                 keyboardType = if (isDecimal) KeyboardType.Decimal else KeyboardType.Number,
             ),
             textStyle = SetInputTextStyle,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .onFocusChanged { focusState ->
+                    if (focusState.isFocused && !isFocused) {
+                        val currentText = textFieldValue.text
+                        if (currentText.isNotEmpty()) {
+                            textFieldValue = textFieldValue.copy(
+                                selection = TextRange(0, currentText.length)
+                            )
+                        }
+                    }
+                    isFocused = focusState.isFocused
+                },
         )
     }
 }

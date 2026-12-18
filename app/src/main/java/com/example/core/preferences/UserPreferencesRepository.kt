@@ -7,12 +7,20 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "gym_tracker_prefs")
+
+data class CachedUserProfile(
+    val fullName: String = "",
+    val username: String = "",
+    val pendingSync: Boolean = false,
+)
 
 class UserPreferencesRepository(private val context: Context) {
     private object Keys {
@@ -24,6 +32,15 @@ class UserPreferencesRepository(private val context: Context) {
         val REMINDER_ENABLED = booleanPreferencesKey("reminder_enabled")
         val REMINDER_HOUR = intPreferencesKey("reminder_hour")
         val REMINDER_MINUTE = intPreferencesKey("reminder_minute")
+
+        val CACHED_AUTH_USER_ID = stringPreferencesKey("cached_auth_user_id")
+        val CACHED_AUTH_EMAIL = stringPreferencesKey("cached_auth_email")
+        val CONTINUE_OFFLINE = booleanPreferencesKey("continue_offline")
+
+        fun lastSyncKey(userId: String) = longPreferencesKey("last_sync_millis_$userId")
+        fun profileFullNameKey(userId: String) = stringPreferencesKey("profile_full_name_$userId")
+        fun profileUsernameKey(userId: String) = stringPreferencesKey("profile_username_$userId")
+        fun profilePendingSyncKey(userId: String) = booleanPreferencesKey("profile_pending_sync_$userId")
     }
 
     val userName: Flow<String> = context.dataStore.data.map { prefs ->
@@ -56,6 +73,110 @@ class UserPreferencesRepository(private val context: Context) {
 
     val reminderMinute: Flow<Int> = context.dataStore.data.map { prefs ->
         prefs[Keys.REMINDER_MINUTE] ?: 0
+    }
+
+    val cachedAuthUserId: Flow<String> = context.dataStore.data.map { prefs ->
+        prefs[Keys.CACHED_AUTH_USER_ID].orEmpty()
+    }
+
+    val cachedAuthEmail: Flow<String> = context.dataStore.data.map { prefs ->
+        prefs[Keys.CACHED_AUTH_EMAIL].orEmpty()
+    }
+
+    val continueOffline: Flow<Boolean> = context.dataStore.data.map { prefs ->
+        prefs[Keys.CONTINUE_OFFLINE] ?: false
+    }
+
+    fun observeLastSyncTimestampMillis(userId: String): Flow<Long> = context.dataStore.data.map { prefs ->
+        if (userId.isBlank()) 0L else prefs[Keys.lastSyncKey(userId)] ?: 0L
+    }
+
+    suspend fun getLastSyncTimestampMillis(userId: String): Long {
+        if (userId.isBlank()) return 0L
+        return context.dataStore.data.first()[Keys.lastSyncKey(userId)] ?: 0L
+    }
+
+    suspend fun setLastSyncTimestampMillis(userId: String, timestampMillis: Long) {
+        if (userId.isBlank()) return
+        context.dataStore.edit { prefs ->
+            prefs[Keys.lastSyncKey(userId)] = timestampMillis
+        }
+    }
+
+    fun observeUserProfile(userId: String): Flow<CachedUserProfile> = context.dataStore.data.map { prefs ->
+        if (userId.isBlank()) {
+            CachedUserProfile(
+                fullName = "",
+                username = prefs[Keys.USER_NAME].orEmpty(),
+                pendingSync = false,
+            )
+        } else {
+            CachedUserProfile(
+                fullName = prefs[Keys.profileFullNameKey(userId)].orEmpty(),
+                username = prefs[Keys.profileUsernameKey(userId)].orEmpty(),
+                pendingSync = prefs[Keys.profilePendingSyncKey(userId)] ?: false,
+            )
+        }
+    }
+
+    suspend fun getUserProfileCache(userId: String): CachedUserProfile {
+        if (userId.isBlank()) {
+            val prefs = context.dataStore.data.first()
+            return CachedUserProfile(
+                fullName = "",
+                username = prefs[Keys.USER_NAME].orEmpty(),
+                pendingSync = false,
+            )
+        }
+        val prefs = context.dataStore.data.first()
+        return CachedUserProfile(
+            fullName = prefs[Keys.profileFullNameKey(userId)].orEmpty(),
+            username = prefs[Keys.profileUsernameKey(userId)].orEmpty(),
+            pendingSync = prefs[Keys.profilePendingSyncKey(userId)] ?: false,
+        )
+    }
+
+    suspend fun saveUserProfileCache(
+        userId: String,
+        fullName: String,
+        username: String,
+        pendingSync: Boolean,
+    ) {
+        if (userId.isBlank()) return
+        val cleanFullName = fullName.trim()
+        val cleanUsername = username.trim()
+        context.dataStore.edit { prefs ->
+            prefs[Keys.profileFullNameKey(userId)] = cleanFullName
+            prefs[Keys.profileUsernameKey(userId)] = cleanUsername
+            prefs[Keys.profilePendingSyncKey(userId)] = pendingSync
+            val display = cleanUsername.ifBlank { cleanFullName }
+            if (display.isNotBlank()) {
+                prefs[Keys.USER_NAME] = display
+            }
+            prefs[Keys.HAS_SEEN_WELCOME] = true
+        }
+    }
+
+    suspend fun setAuthSessionCache(userId: String, email: String) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.CACHED_AUTH_USER_ID] = userId
+            prefs[Keys.CACHED_AUTH_EMAIL] = email
+            prefs[Keys.CONTINUE_OFFLINE] = false
+        }
+    }
+
+    suspend fun clearAuthSessionCache() {
+        context.dataStore.edit { prefs ->
+            prefs.remove(Keys.CACHED_AUTH_USER_ID)
+            prefs.remove(Keys.CACHED_AUTH_EMAIL)
+            prefs[Keys.CONTINUE_OFFLINE] = false
+        }
+    }
+
+    suspend fun setContinueOffline(enabled: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.CONTINUE_OFFLINE] = enabled
+        }
     }
 
     suspend fun setUserName(name: String) {

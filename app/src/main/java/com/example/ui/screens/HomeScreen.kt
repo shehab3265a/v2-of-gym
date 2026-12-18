@@ -22,14 +22,19 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.AccessTime
+import androidx.compose.material.icons.outlined.CloudDone
+import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.Upload
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -66,7 +71,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import com.example.core.utils.DateStreakUtils
+import com.example.ui.AuthUiState
+import com.example.ui.CloudSyncUiState
 import com.example.ui.HomeUiState
 import com.example.ui.components.AppCard
 import com.example.ui.components.PurpleGradientButton
@@ -109,14 +118,19 @@ fun HomeScreen(
     userName: String,
     todayIso: String,
     homeState: HomeUiState,
+    authState: AuthUiState,
+    syncState: CloudSyncUiState,
     reminderEnabled: Boolean,
     reminderHour: Int,
     reminderMinute: Int,
     onStartWorkoutClick: () -> Unit,
-    onUpdateUserName: (String) -> Unit,
+    onOpenProfileClick: () -> Unit,
     onUpdateReminderSettings: (Boolean, Int, Int) -> Unit,
     onTestReminderNow: () -> Unit,
     onTestTimerSoundNow: () -> Unit,
+    onSyncNow: () -> Unit,
+    onOpenAuth: () -> Unit,
+    onSignOut: () -> Unit,
     onExportBackup: () -> Unit,
     onImportBackup: () -> Unit,
     modifier: Modifier = Modifier,
@@ -128,7 +142,6 @@ fun HomeScreen(
     val todayFullDateText = remember(todayIso) { DateStreakUtils.arabicDateFull(todayIso) }
     val todayDayText = remember(todayIso) { DateStreakUtils.arabicDayFull(todayIso) }
 
-    var showEditNameDialog by remember { mutableStateOf(false) }
     var showNotificationsDialog by remember { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
 
@@ -154,7 +167,7 @@ fun HomeScreen(
                         .clip(RoundedCornerShape(16.dp))
                         .clickable {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            showEditNameDialog = true
+                            onOpenProfileClick()
                         }
                         .testTag("edit_name_button"),
                 ) {
@@ -202,37 +215,80 @@ fun HomeScreen(
                     }
                 }
 
-                Box {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Surface(
                         modifier = Modifier
                             .size(44.dp)
                             .clip(RoundedCornerShape(14.dp))
                             .clickable {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                showNotificationsDialog = true
+                                if (authState.isAuthenticated) {
+                                    onSyncNow()
+                                } else {
+                                    onOpenAuth()
+                                }
                             }
-                            .testTag("notifications_settings_button"),
+                            .testTag("cloud_sync_button"),
                         shape = RoundedCornerShape(14.dp),
                         color = CardSurface,
-                        border = BorderStroke(1.dp, CardBorder),
+                        border = BorderStroke(
+                            1.dp,
+                            if (authState.isAuthenticated) SuccessGreen.copy(alpha = 0.45f) else CardBorder,
+                        ),
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Outlined.Notifications,
-                                contentDescription = "إعدادات الإشعارات والنسخ الاحتياطي",
-                                tint = Lavender,
-                                modifier = Modifier.size(21.dp),
-                            )
+                            if (syncState.isSyncing) {
+                                CircularProgressIndicator(
+                                    color = VividPurple,
+                                    strokeWidth = 2.dp,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = if (authState.isAuthenticated) Icons.Outlined.CloudDone else Icons.Outlined.CloudOff,
+                                    contentDescription = if (authState.isAuthenticated) "مزامنة السحابة" else "تسجيل الدخول للمزامنة",
+                                    tint = if (authState.isAuthenticated) SuccessGreen else LavenderSoft,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
                         }
                     }
-                    if (reminderEnabled) {
-                        Box(
+
+                    Box {
+                        Surface(
                             modifier = Modifier
-                                .size(9.dp)
-                                .align(Alignment.TopEnd)
-                                .padding(top = 1.dp, end = 1.dp)
-                                .background(MagentaPink, CircleShape),
-                        )
+                                .size(44.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .clickable {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    showNotificationsDialog = true
+                                }
+                                .testTag("notifications_settings_button"),
+                            shape = RoundedCornerShape(14.dp),
+                            color = CardSurface,
+                            border = BorderStroke(1.dp, CardBorder),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Notifications,
+                                    contentDescription = "إعدادات الإشعارات والحساب",
+                                    tint = Lavender,
+                                    modifier = Modifier.size(21.dp),
+                                )
+                            }
+                        }
+                        if (reminderEnabled) {
+                            Box(
+                                modifier = Modifier
+                                    .size(9.dp)
+                                    .align(Alignment.TopEnd)
+                                    .padding(top = 1.dp, end = 1.dp)
+                                    .background(MagentaPink, CircleShape),
+                            )
+                        }
                     }
                 }
             }
@@ -530,25 +586,25 @@ fun HomeScreen(
         }
     }
 
-    if (showEditNameDialog) {
-        EditUserNameDialog(
-            initialName = userName,
-            onSave = {
-                onUpdateUserName(it)
-                showEditNameDialog = false
-            },
-            onDismiss = { showEditNameDialog = false },
-        )
-    }
-
     if (showNotificationsDialog) {
         NotificationsAndBackupDialog(
+            authState = authState,
+            syncState = syncState,
             reminderEnabled = reminderEnabled,
             reminderHour = reminderHour,
             reminderMinute = reminderMinute,
             onSaveReminder = onUpdateReminderSettings,
             onTestReminderNow = onTestReminderNow,
             onTestTimerSoundNow = onTestTimerSoundNow,
+            onSyncNow = onSyncNow,
+            onOpenAuth = {
+                showNotificationsDialog = false
+                onOpenAuth()
+            },
+            onSignOut = {
+                showNotificationsDialog = false
+                onSignOut()
+            },
             onExportBackup = {
                 showNotificationsDialog = false
                 onExportBackup()
@@ -617,55 +673,20 @@ fun WelcomeNameDialog(
     )
 }
 
-@Composable
-private fun EditUserNameDialog(
-    initialName: String,
-    onSave: (String) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    var name by remember { mutableStateOf(initialName) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = CardSurface,
-        title = { Text("تعديل اسم الكابتن", color = TextPrimary) },
-        text = {
-            OutlinedTextField(
-                value = name,
-                onValueChange = { name = it },
-                placeholder = { Text("اكتب اسمك") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-                colors = fitPulseTextFieldColors(),
-            )
-        },
-        confirmButton = {
-            Button(
-                onClick = { onSave(name) },
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = VividPurple,
-                    contentColor = TextPrimary,
-                ),
-            ) {
-                Text("حفظ", fontWeight = FontWeight.Bold)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("إلغاء", color = TextSecondary)
-            }
-        },
-    )
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun NotificationsAndBackupDialog(
+    authState: AuthUiState,
+    syncState: CloudSyncUiState,
     reminderEnabled: Boolean,
     reminderHour: Int,
     reminderMinute: Int,
     onSaveReminder: (Boolean, Int, Int) -> Unit,
     onTestReminderNow: () -> Unit,
     onTestTimerSoundNow: () -> Unit,
+    onSyncNow: () -> Unit,
+    onOpenAuth: () -> Unit,
+    onSignOut: () -> Unit,
     onExportBackup: () -> Unit,
     onImportBackup: () -> Unit,
     onDismiss: () -> Unit,
@@ -689,9 +710,97 @@ private fun NotificationsAndBackupDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = CardSurface,
-        title = { Text("الإشعارات والنسخ الاحتياطي", color = TextPrimary) },
+        title = { Text("الحساب والمزامنة والإشعارات", color = TextPrimary) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = ObsidianBg,
+                    border = BorderStroke(1.dp, CardBorder),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Icon(
+                                imageVector = if (authState.isAuthenticated) Icons.Outlined.CloudDone else Icons.Outlined.CloudOff,
+                                contentDescription = null,
+                                tint = if (authState.isAuthenticated) SuccessGreen else Lavender,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = if (authState.isAuthenticated) "متصل بحسابك السحابي" else "الوضع المحلي (أوفلاين)",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = TextPrimary,
+                                )
+                                Text(
+                                    text = if (authState.isAuthenticated) {
+                                        authState.email.ifBlank { "جلسة نشطة" }
+                                    } else {
+                                        "سجّل دخولك لمزامنة تمارينك عبر السحابة"
+                                    },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = TextSecondary,
+                                )
+                            }
+                        }
+
+                        if (authState.isAuthenticated) {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Button(
+                                    onClick = onSyncNow,
+                                    enabled = !syncState.isSyncing,
+                                    modifier = Modifier.weight(1f).testTag("dialog_sync_now_button"),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = VividPurple,
+                                        contentColor = TextPrimary,
+                                    ),
+                                    contentPadding = PaddingValues(vertical = 8.dp),
+                                ) {
+                                    Icon(Icons.Outlined.Sync, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(if (syncState.isSyncing) "جاري المزامنة..." else "مزامنة الآن", style = MaterialTheme.typography.labelMedium)
+                                }
+                                OutlinedButton(
+                                    onClick = onSignOut,
+                                    modifier = Modifier.weight(1f).testTag("dialog_sign_out_button"),
+                                    border = BorderStroke(1.dp, CardBorder),
+                                    contentPadding = PaddingValues(vertical = 8.dp),
+                                ) {
+                                    Icon(Icons.AutoMirrored.Outlined.Logout, contentDescription = null, tint = LavenderSoft, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("تسجيل الخروج", style = MaterialTheme.typography.labelMedium, color = LavenderSoft)
+                                }
+                            }
+                        } else {
+                            Button(
+                                onClick = onOpenAuth,
+                                modifier = Modifier.fillMaxWidth().testTag("dialog_sign_in_button"),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = VividPurple,
+                                    contentColor = TextPrimary,
+                                ),
+                                contentPadding = PaddingValues(vertical = 9.dp),
+                            ) {
+                                Text("تسجيل الدخول / إنشاء حساب", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,

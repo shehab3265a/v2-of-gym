@@ -103,10 +103,11 @@ class WorkoutReminderReceiver : BroadcastReceiver() {
                 val enabled = prefs.reminderEnabled.first()
                 if (!enabled) return@launch
 
+                val uid = prefs.cachedAuthUserId.first()
                 val db = AppDatabase.getInstance(context)
                 val today = DateStreakUtils.todayIso()
-                val isRest = db.restDayDao().isRestDayOnce(today)
-                val todaySets = db.workoutDao().observeSetsForDate(today).first()
+                val isRest = db.restDayDao().isRestDayOnce(today, uid)
+                val todaySets = db.workoutDao().observeSetsForDate(today, uid).first()
                 val hasDoneToday = todaySets.any { it.isDone }
 
                 if (!isRest && !hasDoneToday) {

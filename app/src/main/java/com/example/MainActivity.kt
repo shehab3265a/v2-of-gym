@@ -44,10 +44,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -88,8 +90,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.notifications.RestTimerForegroundService
 import com.example.ui.AppTab
 import com.example.ui.MainViewModel
+import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.PackageEditorScreen
+import com.example.ui.screens.ProfileScreen
 import com.example.ui.screens.SplashLoadingScreen
 import com.example.ui.screens.StatsScreen
 import com.example.ui.screens.TimerScreen
@@ -143,6 +147,7 @@ private val BottomNavItems = listOf(
     NavItem(AppTab.WORKOUTS, Icons.Filled.FitnessCenter, Icons.Outlined.FitnessCenter, "nav_workouts"),
     NavItem(AppTab.TIMER, Icons.Filled.Timer, Icons.Outlined.Timer, "nav_timer"),
     NavItem(AppTab.STATS, Icons.Filled.BarChart, Icons.Outlined.BarChart, "nav_stats"),
+    NavItem(AppTab.PROFILE, Icons.Filled.Person, Icons.Outlined.Person, "nav_profile"),
 )
 
 private val BottomBarBackgroundBrush = Brush.linearGradient(
@@ -155,23 +160,27 @@ private val BottomBarPillBrush = Brush.verticalGradient(
 
 @Composable
 fun GymTrackerApp(viewModel: MainViewModel) {
+    val authState by viewModel.authUiState.collectAsStateWithLifecycle()
+    val cloudSyncState by viewModel.cloudSyncState.collectAsStateWithLifecycle()
     val currentTab by viewModel.currentTab.collectAsStateWithLifecycle()
     val todayIso by viewModel.todayIso.collectAsStateWithLifecycle()
     val userName by viewModel.userName.collectAsStateWithLifecycle()
+    val displayedUserName by viewModel.displayedUserName.collectAsStateWithLifecycle()
+    val profileState by viewModel.profileUiState.collectAsStateWithLifecycle()
     val hasSeenWelcome by viewModel.hasSeenWelcome.collectAsStateWithLifecycle()
     val isPackageEditorOpen by viewModel.isPackageEditorOpen.collectAsStateWithLifecycle()
     val snackbarMessage by viewModel.snackbarMessage.collectAsStateWithLifecycle()
     val isAppReady by viewModel.isAppReady.collectAsStateWithLifecycle()
 
     var minSplashElapsed by remember { mutableStateOf(false) }
-    val showSplash = !minSplashElapsed || !isAppReady
+    val showSplash = !minSplashElapsed || !isAppReady || !authState.isResolved
 
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current
 
     LaunchedEffect(Unit) {
-        delay(1750L)
+        delay(2900L)
         minSplashElapsed = true
     }
 
@@ -270,6 +279,16 @@ fun GymTrackerApp(viewModel: MainViewModel) {
                 }
                 .statusBarsPadding(),
         ) {
+            if (!authState.isAuthenticated && !authState.isOfflineMode) {
+                AuthScreen(
+                    authState = authState,
+                    onSignIn = viewModel::signIn,
+                    onSignUp = viewModel::signUp,
+                    onGoogleSignIn = viewModel::signInWithGoogle,
+                    onContinueOffline = viewModel::continueOffline,
+                    onClearMessages = viewModel::clearAuthMessages,
+                )
+            } else {
             Crossfade(
                 targetState = currentTab,
                 animationSpec = tween(durationMillis = 120),
@@ -283,17 +302,22 @@ fun GymTrackerApp(viewModel: MainViewModel) {
                         val reminderHour by viewModel.reminderHour.collectAsStateWithLifecycle()
                         val reminderMinute by viewModel.reminderMinute.collectAsStateWithLifecycle()
                         HomeScreen(
-                            userName = userName,
+                            userName = displayedUserName,
                             todayIso = todayIso,
                             homeState = homeState,
+                            authState = authState,
+                            syncState = cloudSyncState,
                             reminderEnabled = reminderEnabled,
                             reminderHour = reminderHour,
                             reminderMinute = reminderMinute,
                             onStartWorkoutClick = { viewModel.selectTab(AppTab.TIMER) },
-                            onUpdateUserName = viewModel::saveUserName,
+                            onOpenProfileClick = { viewModel.selectTab(AppTab.PROFILE) },
                             onUpdateReminderSettings = viewModel::updateReminderSettings,
                             onTestReminderNow = viewModel::sendTestReminderNow,
                             onTestTimerSoundNow = viewModel::testTimerSoundNow,
+                            onSyncNow = viewModel::syncNow,
+                            onOpenAuth = viewModel::openAuthScreenFromOffline,
+                            onSignOut = viewModel::signOut,
                             onExportBackup = {
                                 exportBackupLauncher.launch("fitpulse_backup_$todayIso.json")
                             },
@@ -365,10 +389,33 @@ fun GymTrackerApp(viewModel: MainViewModel) {
                             onDeleteBodyMeasurement = viewModel::deleteBodyMeasurement,
                         )
                     }
+
+                    AppTab.PROFILE -> {
+                        val homeState by viewModel.homeUiState.collectAsStateWithLifecycle()
+                        ProfileScreen(
+                            authState = authState,
+                            profileState = profileState,
+                            homeState = homeState,
+                            syncState = cloudSyncState,
+                            offlineCaptainName = userName,
+                            onUpdateProfile = viewModel::updateProfile,
+                            onUpdateOfflineName = viewModel::saveUserName,
+                            onClearProfileMessages = viewModel::clearProfileMessages,
+                            onSyncNow = viewModel::syncNow,
+                            onOpenAuth = viewModel::openAuthScreenFromOffline,
+                            onSignOut = viewModel::signOut,
+                            onExportBackup = {
+                                exportBackupLauncher.launch("fitpulse_backup_$todayIso.json")
+                            },
+                            onImportBackup = {
+                                importBackupLauncher.launch(arrayOf("application/json", "*/*"))
+                            },
+                        )
+                    }
                 }
             }
 
-            if (!isPackageEditorOpen) {
+            if (!isPackageEditorOpen && (authState.isAuthenticated || authState.isOfflineMode)) {
                 LiquidGlassBottomBar(
                     currentTab = currentTab,
                     onSelectTab = viewModel::selectTab,
@@ -376,7 +423,7 @@ fun GymTrackerApp(viewModel: MainViewModel) {
                 )
             }
 
-            if (isPackageEditorOpen) {
+            if (isPackageEditorOpen && (authState.isAuthenticated || authState.isOfflineMode)) {
                 val editingPackage by viewModel.editingPackage.collectAsStateWithLifecycle()
                 val exercises by viewModel.exercises.collectAsStateWithLifecycle()
                 PackageEditorScreen(
@@ -388,10 +435,11 @@ fun GymTrackerApp(viewModel: MainViewModel) {
                     modifier = Modifier.navigationBarsPadding(),
                 )
             }
+            }
         }
     }
 
-    if (!hasSeenWelcome && !showSplash) {
+    if (!authState.isAuthenticated && authState.isOfflineMode && !hasSeenWelcome && !showSplash) {
         WelcomeNameDialog(
             onSave = viewModel::saveUserName,
             onSkip = viewModel::dismissWelcome,
@@ -400,8 +448,8 @@ fun GymTrackerApp(viewModel: MainViewModel) {
 
     AnimatedVisibility(
         visible = showSplash,
-        exit = fadeOut(animationSpec = tween(durationMillis = 320)) +
-            scaleOut(targetScale = 1.04f, animationSpec = tween(durationMillis = 320)),
+        exit = fadeOut(animationSpec = tween(durationMillis = 420)) +
+            scaleOut(targetScale = 1.04f, animationSpec = tween(durationMillis = 420)),
     ) {
         SplashLoadingScreen()
     }
@@ -501,6 +549,8 @@ private fun LiquidGlassBottomBar(
                                 style = MaterialTheme.typography.labelSmall,
                                 color = if (selected) TextPrimary else Color(0xB3E9D5FF),
                                 fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false,
                             )
                         }
                     }

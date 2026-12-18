@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -35,13 +36,37 @@ class AppFlowRobolectricTest {
 
     @Test
     fun appLaunchesNavigatesAllTabsAndCyclesSetTypes() {
-        composeRule.mainClock.advanceTimeBy(2500L)
+        composeRule.mainClock.advanceTimeBy(3500L)
         composeRule.waitForIdle()
 
+        // Wait until splash overlay exits completely
+        composeRule.waitUntil(timeoutMillis = 5000L) {
+            composeRule.mainClock.advanceTimeBy(200L)
+            composeRule.onAllNodesWithTag("splash_loading_screen").fetchSemanticsNodes().isEmpty()
+        }
+        composeRule.waitForIdle()
+
+        val offlineBtnNodes = composeRule.onAllNodesWithTag("continue_offline_button").fetchSemanticsNodes()
+        if (offlineBtnNodes.isNotEmpty()) {
+            composeRule.onNodeWithTag("auth_tab_signup").performScrollTo().performClick()
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag("auth_full_name_input").performScrollTo().assertIsDisplayed()
+            composeRule.onNodeWithTag("auth_username_input").performScrollTo().assertIsDisplayed()
+            composeRule.onNodeWithTag("auth_submit_button").performScrollTo().assertIsDisplayed()
+            composeRule.onNodeWithTag("google_sign_in_button").performScrollTo().assertIsDisplayed()
+            composeRule.onNodeWithTag("continue_offline_button").performScrollTo().performClick()
+            composeRule.waitForIdle()
+        }
+
+        // Wait until main tabs render after continuing offline
+        composeRule.waitUntil(timeoutMillis = 5000L) {
+            composeRule.onAllNodesWithTag("nav_workouts").fetchSemanticsNodes().isNotEmpty()
+        }
+
         // Dismiss welcome dialog if shown
-        val skipNodes = composeRule.onAllNodesWithTag("welcome_skip_button").fetchSemanticsNodes()
+        val skipNodes = composeRule.onAllNodesWithText("تخطي").fetchSemanticsNodes()
         if (skipNodes.isNotEmpty()) {
-            composeRule.onNodeWithTag("welcome_skip_button").performClick()
+            composeRule.onNodeWithText("تخطي").performClick()
             composeRule.waitForIdle()
         }
 
@@ -73,7 +98,10 @@ class AppFlowRobolectricTest {
         composeRule.onAllNodesWithText("+ لليوم")[0].performClick()
         composeRule.waitForIdle()
 
-        // Adding exercise switches to Timer tab automatically; scroll to set type legend & cycle set type
+        // Adding exercise switches to Timer tab automatically; wait for tab & scroll to set type legend
+        composeRule.waitUntil(timeoutMillis = 5000L) {
+            composeRule.onAllNodesWithTag("timer_lazy_column").fetchSemanticsNodes().isNotEmpty()
+        }
         composeRule.onNodeWithTag("timer_lazy_column").performScrollToNode(hasTestTag("set_type_legend"))
         composeRule.onNodeWithTag("set_type_legend").assertIsDisplayed()
 
@@ -89,9 +117,20 @@ class AppFlowRobolectricTest {
 
         // Navigate to Stats tab
         composeRule.onNodeWithTag("nav_stats").performClick()
-        composeRule.waitForIdle()
+        composeRule.waitUntil(timeoutMillis = 5000L) {
+            composeRule.onAllNodesWithTag("stats_lazy_column").fetchSemanticsNodes().isNotEmpty()
+        }
         composeRule.onNodeWithTag("stats_lazy_column").performScrollToNode(hasTestTag("body_trend_verdict"))
         composeRule.onNodeWithTag("body_trend_verdict").assertIsDisplayed()
+
+        // Navigate to Profile tab
+        composeRule.onNodeWithTag("nav_profile").performClick()
+        composeRule.waitUntil(timeoutMillis = 5000L) {
+            composeRule.onAllNodesWithTag("profile_display_username").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("profile_display_username").assertIsDisplayed()
+        composeRule.onNodeWithTag("profile_lazy_column").performScrollToNode(hasTestTag("profile_save_button"))
+        composeRule.onNodeWithTag("profile_save_button").assertIsDisplayed()
     }
 
     @Test
@@ -131,12 +170,12 @@ class AppFlowRobolectricTest {
     }
 
     @Test
-    fun migration3To4PreservesSetsAndDefaultsSetTypeToNormal() = runBlocking {
+    fun migration3To5PreservesAllDataAndAssignsSyncMetadata() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        val dbName = "migration_test_v3_v4.db"
+        val dbName = "migration_test_v3_v5.db"
         context.deleteDatabase(dbName)
 
-        // Create v3 schema manually and insert a workout_sets row without setType
+        // Create v3 schema manually and insert records across tables
         val factory = androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory()
         val helper = factory.create(
             androidx.sqlite.db.SupportSQLiteOpenHelper.Configuration.builder(context)
@@ -158,6 +197,8 @@ class AppFlowRobolectricTest {
                         db.execSQL("INSERT INTO `exercises` (`id`, `name`, `muscleGroup`, `isCustom`, `defaultSets`, `defaultReps`, `defaultWeightKg`) VALUES (1, 'Squat', 'Legs', 0, 3, 10, 100.0)")
                         db.execSQL("INSERT INTO `workouts` (`id`, `date`) VALUES (1, '2026-12-09')")
                         db.execSQL("INSERT INTO `workout_sets` (`id`, `workoutId`, `exerciseId`, `setNumber`, `weightKg`, `reps`, `isDone`) VALUES (1, 1, 1, 1, 100.0, 10, 1)")
+                        db.execSQL("INSERT INTO `rest_days` (`date`) VALUES ('2026-12-08')")
+                        db.execSQL("INSERT INTO `body_measurements` (`id`, `recordedAtMillis`, `dateIso`, `weightKg`, `bodyFatPercent`) VALUES (1, 1700000000000, '2026-12-09', 80.0, 14.0)")
                     }
 
                     override fun onUpgrade(db: androidx.sqlite.db.SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
@@ -168,17 +209,63 @@ class AppFlowRobolectricTest {
         helper.close()
 
         val migratedDb = Room.databaseBuilder(context, AppDatabase::class.java, dbName)
-            .addMigrations(AppDatabase.MIGRATION_3_4)
+            .addMigrations(AppDatabase.MIGRATION_3_4, AppDatabase.MIGRATION_4_5)
             .allowMainThreadQueries()
             .build()
         try {
-            val sets = migratedDb.workoutDao().getAllRawSetsOnce()
+            val sets = migratedDb.workoutDao().getAllRawSetsOnce("")
             assertEquals(1, sets.size)
             assertEquals("normal", sets.first().setType)
             assertEquals(100.0, sets.first().weightKg, 0.01)
+            assertEquals(com.example.core.database.SyncStatus.PENDING, sets.first().syncStatus)
+            assertEquals(36, sets.first().remoteId.length)
+
+            val restDays = migratedDb.restDayDao().getAllRestDaysOnce("")
+            assertEquals(1, restDays.size)
+            assertEquals("2026-12-08", restDays.first().date)
+            assertEquals(36, restDays.first().remoteId.length)
+
+            val measurements = migratedDb.bodyMeasurementDao().getAllOnce("")
+            assertEquals(1, measurements.size)
+            assertEquals(80.0, measurements.first().weightKg, 0.01)
         } finally {
             migratedDb.close()
             context.deleteDatabase(dbName)
+        }
+    }
+
+    @Test
+    fun claimOfflineDataAndMultiUserIsolationPreservesEachUsersData() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val repo = com.example.data.repository.GymRepository(db)
+            val exId = repo.createCustomExercise(name = "Offline Curl", muscleGroup = "Biceps", userId = "")
+            repo.addExerciseToDate(date = "2026-12-15", exerciseId = exId, userId = "")
+            repo.toggleRestDay(date = "2026-12-14", userId = "")
+
+            // Claim offline data for userA
+            repo.claimOfflineDataForUser("user-a")
+            assertEquals(1, db.exerciseDao().getAllOnce("user-a").size)
+            assertEquals(1, db.workoutDao().getAllWorkoutsOnce("user-a").size)
+            assertEquals(1, db.restDayDao().getAllRestDaysOnce("user-a").size)
+            assertEquals(0, db.workoutDao().getAllWorkoutsOnce("").size)
+
+            // userB logs separate workout on the same date without colliding or corrupting userA
+            val exB = repo.createCustomExercise(name = "User B Press", muscleGroup = "Chest", userId = "user-b")
+            repo.addExerciseToDate(date = "2026-12-15", exerciseId = exB, userId = "user-b")
+            repo.toggleRestDay(date = "2026-12-14", userId = "user-b")
+
+            assertEquals(1, db.exerciseDao().getAllOnce("user-a").size)
+            assertEquals(1, db.exerciseDao().getAllOnce("user-b").size)
+            assertEquals(1, db.workoutDao().getAllWorkoutsOnce("user-a").size)
+            assertEquals(1, db.workoutDao().getAllWorkoutsOnce("user-b").size)
+            assertEquals(1, db.restDayDao().getAllRestDaysOnce("user-a").size)
+            assertEquals(1, db.restDayDao().getAllRestDaysOnce("user-b").size)
+        } finally {
+            db.close()
         }
     }
 }

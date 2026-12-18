@@ -85,13 +85,13 @@ fun SplashLoadingScreen(
         launch {
             contentAlpha.animateTo(
                 targetValue = 1f,
-                animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing),
+                animationSpec = tween(durationMillis = 600, easing = FastOutSlowInEasing),
             )
         }
         launch {
             loadProgress.animateTo(
                 targetValue = 1f,
-                animationSpec = tween(durationMillis = 1500, easing = FastOutSlowInEasing),
+                animationSpec = tween(durationMillis = 2500, easing = FastOutSlowInEasing),
             )
         }
     }

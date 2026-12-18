@@ -7,9 +7,21 @@ import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import androidx.room.Relation
+import java.util.UUID
+
+object SyncStatus {
+    const val PENDING = "PENDING"
+    const val SYNCED = "SYNCED"
+}
 
 @Immutable
-@Entity(tableName = "exercises")
+@Entity(
+    tableName = "exercises",
+    indices = [
+        Index(value = ["remoteId"], unique = true),
+        Index(value = ["userId", "isDeleted"]),
+    ],
+)
 data class ExerciseEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val name: String,
@@ -18,17 +30,30 @@ data class ExerciseEntity(
     val defaultSets: Int = 3,
     val defaultReps: Int = 12,
     val defaultWeightKg: Double = 20.0,
+    val remoteId: String = UUID.randomUUID().toString(),
+    val userId: String = "",
+    val updatedAt: Long = System.currentTimeMillis(),
+    val isDeleted: Boolean = false,
+    val syncStatus: String = SyncStatus.PENDING,
 )
 
 @Entity(
     tableName = "workouts",
-    indices = [Index(value = ["date"], unique = true)],
+    indices = [
+        Index(value = ["userId", "date"], unique = true),
+        Index(value = ["remoteId"], unique = true),
+    ],
 )
 data class WorkoutEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val date: String,
     val title: String? = null,
     val notes: String? = null,
+    val remoteId: String = UUID.randomUUID().toString(),
+    val userId: String = "",
+    val updatedAt: Long = System.currentTimeMillis(),
+    val isDeleted: Boolean = false,
+    val syncStatus: String = SyncStatus.PENDING,
 )
 
 @Entity(
@@ -47,7 +72,12 @@ data class WorkoutEntity(
             onDelete = ForeignKey.CASCADE,
         ),
     ],
-    indices = [Index("workoutId"), Index("exerciseId")],
+    indices = [
+        Index("workoutId"),
+        Index("exerciseId"),
+        Index(value = ["remoteId"], unique = true),
+        Index(value = ["userId", "isDeleted"]),
+    ],
 )
 data class WorkoutSetEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -58,15 +88,31 @@ data class WorkoutSetEntity(
     val reps: Int,
     val isDone: Boolean = false,
     val setType: String = "normal",
+    val remoteId: String = UUID.randomUUID().toString(),
+    val userId: String = "",
+    val updatedAt: Long = System.currentTimeMillis(),
+    val isDeleted: Boolean = false,
+    val syncStatus: String = SyncStatus.PENDING,
 )
 
 @Immutable
-@Entity(tableName = "packages")
+@Entity(
+    tableName = "packages",
+    indices = [
+        Index(value = ["remoteId"], unique = true),
+        Index(value = ["userId", "isDeleted"]),
+    ],
+)
 data class PackageEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val name: String,
     val description: String? = null,
     val isPreset: Boolean = false,
+    val remoteId: String = UUID.randomUUID().toString(),
+    val userId: String = "",
+    val updatedAt: Long = System.currentTimeMillis(),
+    val isDeleted: Boolean = false,
+    val syncStatus: String = SyncStatus.PENDING,
 )
 
 @Entity(
@@ -85,7 +131,12 @@ data class PackageEntity(
             onDelete = ForeignKey.CASCADE,
         ),
     ],
-    indices = [Index("packageId"), Index("exerciseId")],
+    indices = [
+        Index("packageId"),
+        Index("exerciseId"),
+        Index(value = ["remoteId"], unique = true),
+        Index(value = ["userId", "isDeleted"]),
+    ],
 )
 @Immutable
 data class PackageItemEntity(
@@ -95,15 +146,37 @@ data class PackageItemEntity(
     val sets: Int,
     val reps: Int,
     val weightKg: Double,
+    val remoteId: String = UUID.randomUUID().toString(),
+    val userId: String = "",
+    val updatedAt: Long = System.currentTimeMillis(),
+    val isDeleted: Boolean = false,
+    val syncStatus: String = SyncStatus.PENDING,
 )
 
-@Entity(tableName = "rest_days")
+@Entity(
+    tableName = "rest_days",
+    primaryKeys = ["userId", "date"],
+    indices = [
+        Index(value = ["remoteId"], unique = true),
+    ],
+)
 data class RestDayEntity(
-    @PrimaryKey val date: String,
+    val date: String,
+    val remoteId: String = UUID.randomUUID().toString(),
+    val userId: String = "",
+    val updatedAt: Long = System.currentTimeMillis(),
+    val isDeleted: Boolean = false,
+    val syncStatus: String = SyncStatus.PENDING,
 )
 
 @Immutable
-@Entity(tableName = "body_measurements")
+@Entity(
+    tableName = "body_measurements",
+    indices = [
+        Index(value = ["remoteId"], unique = true),
+        Index(value = ["userId", "isDeleted"]),
+    ],
+)
 data class BodyMeasurementEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val recordedAtMillis: Long = System.currentTimeMillis(),
@@ -117,6 +190,11 @@ data class BodyMeasurementEntity(
     val armCm: Double? = null,
     val thighCm: Double? = null,
     val notes: String? = null,
+    val remoteId: String = UUID.randomUUID().toString(),
+    val userId: String = "",
+    val updatedAt: Long = System.currentTimeMillis(),
+    val isDeleted: Boolean = false,
+    val syncStatus: String = SyncStatus.PENDING,
 )
 
 data class WorkoutSetWithExercise(
