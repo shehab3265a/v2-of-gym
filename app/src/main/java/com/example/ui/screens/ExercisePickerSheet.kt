@@ -19,6 +19,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.PlayCircleFilled
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -27,11 +28,11 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -46,11 +47,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.core.catalog.ExerciseMatchCandidate
+import com.example.core.catalog.ExerciseMatcher
+import com.example.core.database.ExerciseAliasEntity
 import com.example.core.database.ExerciseEntity
 import com.example.core.utils.MuscleGroups
+import com.example.ui.components.AliasMatchConfirmationDialog
 import com.example.ui.components.AnatomicalMuscleIcon
-import com.example.ui.components.MuscleBadge
+import com.example.ui.components.ExerciseDemoBottomSheet
 import com.example.ui.components.fitPulseTextFieldColors
 import com.example.ui.theme.CardBorder
 import com.example.ui.theme.CardSurface
@@ -58,33 +64,41 @@ import com.example.ui.theme.ElevatedSurface
 import com.example.ui.theme.Lavender
 import com.example.ui.theme.LavenderSoft
 import com.example.ui.theme.NeonAccentBorder
-import com.example.ui.theme.NeonAccentDim
 import com.example.ui.theme.ObsidianBg
-import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 import com.example.ui.theme.VividPurple
+
+private data class PendingPickerMatch(
+    val inputName: String,
+    val muscleGroup: String,
+    val targetAreas: String,
+    val candidate: ExerciseMatchCandidate,
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ExercisePickerSheet(
     exercises: List<ExerciseEntity>,
+    aliasesByExerciseRowId: Map<Long, List<ExerciseAliasEntity>> = emptyMap(),
     onSelectExercise: (ExerciseEntity) -> Unit,
-    onCreateExercise: (name: String, muscleGroup: String) -> Unit,
+    onCreateExercise: (name: String, muscleGroup: String, targetAreas: String) -> Unit,
+    onLinkAlias: ((ExerciseEntity, String) -> Unit)? = null,
+    onAddAlias: ((ExerciseEntity, String) -> Unit)? = null,
     onDismiss: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var searchQuery by remember { mutableStateOf("") }
     var selectedMuscle by remember { mutableStateOf<String?>(null) }
     var showCreateDialog by remember { mutableStateOf(false) }
+    var previewExercise by remember { mutableStateOf<ExerciseEntity?>(null) }
+    var pendingMatch by remember { mutableStateOf<PendingPickerMatch?>(null) }
 
-    val filtered = remember(exercises, searchQuery, selectedMuscle) {
+    val filtered = remember(exercises, aliasesByExerciseRowId, searchQuery, selectedMuscle) {
         exercises.filter { ex ->
-            val norm = MuscleGroups.normalize(ex.muscleGroup)
-            val matchesMuscle = selectedMuscle == null || norm == selectedMuscle
-            val matchesSearch = searchQuery.isBlank() ||
-                ex.name.contains(searchQuery.trim(), ignoreCase = true) ||
-                MuscleGroups.toArabic(ex.muscleGroup).contains(searchQuery.trim())
+            val matchesMuscle = selectedMuscle == null || ex.belongsToMuscleGroup(selectedMuscle!!)
+            val aliases = aliasesByExerciseRowId[ex.id].orEmpty()
+            val matchesSearch = ExerciseMatcher.matchesSearchQuery(ex, aliases, searchQuery)
             matchesMuscle && matchesSearch
         }
     }
@@ -131,7 +145,7 @@ fun ExercisePickerSheet(
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                placeholder = { Text("ابحث باسم التمرين أو العضلة...") },
+                placeholder = { Text("ابحث بالاسم أو اللفظ المصري (مثل: سكوت، هامر)...") },
                 leadingIcon = {
                     Icon(Icons.Default.Search, contentDescription = null, tint = LavenderSoft)
                 },
@@ -184,6 +198,15 @@ fun ExercisePickerSheet(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 items(filtered, key = { it.id }) { exercise ->
+                    val targetNote = exercise.targetAreas.takeIf { it.isNotBlank() }
+                    val subtitle = buildString {
+                        append(MuscleGroups.toArabic(exercise.muscleGroup))
+                        if (targetNote != null) {
+                            append(" • ")
+                            append(targetNote)
+                        }
+                        append(" • ${exercise.defaultSets} × ${exercise.defaultReps}")
+                    }
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -196,7 +219,7 @@ fun ExercisePickerSheet(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                                .padding(start = 14.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -210,25 +233,43 @@ fun ExercisePickerSheet(
                                     size = 38.dp,
                                     cornerRadius = 10.dp,
                                 )
-                                Column {
+                                Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = exercise.name,
                                         style = MaterialTheme.typography.titleMedium,
                                         color = TextPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
                                     )
                                     Text(
-                                        text = "${MuscleGroups.toArabic(exercise.muscleGroup)} • ${exercise.defaultSets} × ${exercise.defaultReps}",
+                                        text = subtitle,
                                         style = MaterialTheme.typography.labelSmall,
                                         color = LavenderSoft.copy(alpha = 0.85f),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
                                     )
                                 }
                             }
-                            Text(
-                                text = "+ إضافة",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = Lavender,
-                                fontWeight = FontWeight.Bold,
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                IconButton(
+                                    onClick = { previewExercise = exercise },
+                                    modifier = Modifier.testTag("exercise_demo_button_${exercise.id}"),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.PlayCircleFilled,
+                                        contentDescription = "عرض فيديو التمرين",
+                                        tint = Lavender,
+                                        modifier = Modifier.size(22.dp),
+                                    )
+                                }
+                                Text(
+                                    text = "+ إضافة",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = Lavender,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(end = 6.dp),
+                                )
+                            }
                         }
                     }
                 }
@@ -238,22 +279,71 @@ fun ExercisePickerSheet(
 
     if (showCreateDialog) {
         CreateCustomExerciseDialog(
-            onCreate = { name, muscle ->
+            initialMuscle = selectedMuscle ?: "Chest",
+            onCreate = { name, muscle, targetAreas ->
+                val matches = ExerciseMatcher.findStrongMatches(
+                    rawQuery = name,
+                    selectedMuscleGroup = muscle,
+                    selectedTargetAreas = targetAreas,
+                    exercises = exercises,
+                    aliasesByExerciseRowId = aliasesByExerciseRowId,
+                )
                 showCreateDialog = false
-                onCreateExercise(name, muscle)
+                val topMatch = matches.firstOrNull()
+                if (topMatch != null && onLinkAlias != null) {
+                    pendingMatch = PendingPickerMatch(
+                        inputName = name,
+                        muscleGroup = muscle,
+                        targetAreas = targetAreas,
+                        candidate = topMatch,
+                    )
+                } else {
+                    onCreateExercise(name, muscle, targetAreas)
+                }
             },
             onDismiss = { showCreateDialog = false },
+        )
+    }
+
+    pendingMatch?.let { match ->
+        AliasMatchConfirmationDialog(
+            userInputName = match.inputName,
+            matchCandidate = match.candidate,
+            onConfirmLinkAlias = {
+                onLinkAlias?.invoke(match.candidate.exercise, match.inputName)
+                pendingMatch = null
+            },
+            onCreateSeparate = {
+                onCreateExercise(match.inputName, match.muscleGroup, match.targetAreas)
+                pendingMatch = null
+            },
+            onDismiss = { pendingMatch = null },
+        )
+    }
+
+    previewExercise?.let { target ->
+        ExerciseDemoBottomSheet(
+            exercise = target,
+            aliases = aliasesByExerciseRowId[target.id].orEmpty(),
+            onAddToToday = {
+                previewExercise = null
+                onSelectExercise(target)
+            },
+            onAddAlias = onAddAlias?.let { cb -> { alias -> cb(target, alias) } },
+            onDismiss = { previewExercise = null },
         )
     }
 }
 
 @Composable
 private fun CreateCustomExerciseDialog(
-    onCreate: (name: String, muscleGroup: String) -> Unit,
+    initialMuscle: String,
+    onCreate: (name: String, muscleGroup: String, targetAreas: String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var name by remember { mutableStateOf("") }
-    var selectedMuscle by remember { mutableStateOf("Chest") }
+    var targetAreas by remember { mutableStateOf("") }
+    var selectedMuscle by remember { mutableStateOf(initialMuscle) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -264,12 +354,23 @@ private fun CreateCustomExerciseDialog(
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    placeholder = { Text("مثلاً: تفتيح بالدمبل") },
+                    placeholder = { Text("مثلاً: تفتيح بالدمبل أو سكوت") },
                     label = { Text("اسم التمرين") },
                     singleLine = true,
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("new_exercise_name_input"),
+                    colors = fitPulseTextFieldColors(containerColor = ElevatedSurface),
+                )
+                OutlinedTextField(
+                    value = targetAreas,
+                    onValueChange = { targetAreas = it },
+                    placeholder = { Text("مثلاً: Upper Chest، Long Head (اختياري)") },
+                    label = { Text("المنطقة المستهدفة (اختياري)") },
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("new_exercise_target_input"),
                     colors = fitPulseTextFieldColors(containerColor = ElevatedSurface),
                 )
                 Text(
@@ -304,7 +405,7 @@ private fun CreateCustomExerciseDialog(
             Button(
                 onClick = {
                     if (name.isNotBlank()) {
-                        onCreate(name.trim(), selectedMuscle)
+                        onCreate(name.trim(), selectedMuscle, targetAreas.trim())
                     }
                 },
                 enabled = name.isNotBlank(),

@@ -3,11 +3,13 @@ package com.example.ui.components
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -46,12 +48,21 @@ fun AnatomicalMuscleIcon(
     modifier: Modifier = Modifier,
     size: Dp = 56.dp,
     cornerRadius: Dp = 14.dp,
+    borderColor: Color? = null,
 ) {
+    val shape = remember(cornerRadius) { RoundedCornerShape(cornerRadius) }
     Box(
         modifier = modifier
             .size(size)
-            .clip(RoundedCornerShape(cornerRadius))
-            .background(TileFallbackBg),
+            .clip(shape)
+            .background(TileFallbackBg)
+            .then(
+                if (borderColor != null) {
+                    Modifier.border(1.dp, borderColor, shape)
+                } else {
+                    Modifier
+                }
+            ),
     ) {
         Image(
             painter = painterResource(id = muscleDrawableRes(muscleGroup)),

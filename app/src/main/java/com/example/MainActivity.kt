@@ -12,9 +12,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeOut
@@ -39,6 +37,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerDefaults
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BarChart
@@ -66,6 +67,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -89,7 +91,10 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.notifications.RestTimerForegroundService
 import com.example.ui.AppTab
+import com.example.ui.AuthUiState
+import com.example.ui.CloudSyncUiState
 import com.example.ui.MainViewModel
+import com.example.ui.ProfileUiState
 import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.PackageEditorScreen
@@ -107,6 +112,7 @@ import com.example.ui.theme.ObsidianBg
 import com.example.ui.theme.ObsidianDeep
 import com.example.ui.theme.TextPrimary
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -156,6 +162,11 @@ private val BottomBarBackgroundBrush = Brush.linearGradient(
 
 private val BottomBarPillBrush = Brush.verticalGradient(
     colors = listOf(Lavender.copy(alpha = 0.34f), ElectricPurple.copy(alpha = 0.24f)),
+)
+
+private val PagerSpringSpec = spring<Float>(
+    dampingRatio = Spring.DampingRatioNoBouncy,
+    stiffness = Spring.StiffnessMediumLow,
 )
 
 @Composable
@@ -245,6 +256,13 @@ fun GymTrackerApp(viewModel: MainViewModel) {
         }
     }
 
+    val onExportBackup = remember(exportBackupLauncher, todayIso) {
+        { exportBackupLauncher.launch("fitpulse_backup_$todayIso.json") }
+    }
+    val onImportBackup = remember(importBackupLauncher) {
+        { importBackupLauncher.launch(arrayOf("application/json", "*/*")) }
+    }
+
     Scaffold(
         modifier = Modifier
             .fillMaxSize()
@@ -289,152 +307,114 @@ fun GymTrackerApp(viewModel: MainViewModel) {
                     onClearMessages = viewModel::clearAuthMessages,
                 )
             } else {
-            Crossfade(
-                targetState = currentTab,
-                animationSpec = tween(durationMillis = 120),
-                label = "tab_crossfade",
-                modifier = Modifier.fillMaxSize(),
-            ) { tab ->
-                when (tab) {
-                    AppTab.HOME -> {
-                        val homeState by viewModel.homeUiState.collectAsStateWithLifecycle()
-                        val reminderEnabled by viewModel.reminderEnabled.collectAsStateWithLifecycle()
-                        val reminderHour by viewModel.reminderHour.collectAsStateWithLifecycle()
-                        val reminderMinute by viewModel.reminderMinute.collectAsStateWithLifecycle()
-                        HomeScreen(
-                            userName = displayedUserName,
-                            todayIso = todayIso,
-                            homeState = homeState,
-                            authState = authState,
-                            syncState = cloudSyncState,
-                            reminderEnabled = reminderEnabled,
-                            reminderHour = reminderHour,
-                            reminderMinute = reminderMinute,
-                            onStartWorkoutClick = { viewModel.selectTab(AppTab.TIMER) },
-                            onOpenProfileClick = { viewModel.selectTab(AppTab.PROFILE) },
-                            onUpdateReminderSettings = viewModel::updateReminderSettings,
-                            onTestReminderNow = viewModel::sendTestReminderNow,
-                            onTestTimerSoundNow = viewModel::testTimerSoundNow,
-                            onSyncNow = viewModel::syncNow,
-                            onOpenAuth = viewModel::openAuthScreenFromOffline,
-                            onSignOut = viewModel::signOut,
-                            onExportBackup = {
-                                exportBackupLauncher.launch("fitpulse_backup_$todayIso.json")
-                            },
-                            onImportBackup = {
-                                importBackupLauncher.launch(arrayOf("application/json", "*/*"))
-                            },
-                        )
-                    }
+                val tabs = remember { AppTab.entries }
+                val pagerState = rememberPagerState(
+                    initialPage = tabs.indexOf(currentTab).coerceAtLeast(0),
+                    pageCount = { tabs.size },
+                )
 
-                    AppTab.WORKOUTS -> {
-                        val exercises by viewModel.exercises.collectAsStateWithLifecycle()
-                        val packages by viewModel.packages.collectAsStateWithLifecycle()
-                        WorkoutsScreen(
-                            exercises = exercises,
-                            packages = packages,
-                            onAddExerciseToToday = { exId ->
-                                viewModel.addExerciseToToday(exId, switchToTimerTab = true)
-                            },
-                            onCreateExercise = viewModel::createExerciseInLibrary,
-                            onUpdateExercise = viewModel::updateExerciseInLibrary,
-                            onDeleteExercise = viewModel::deleteExerciseFromLibrary,
-                            onAddPackageToToday = viewModel::addPackageToToday,
-                            onCreatePackage = viewModel::openNewPackageEditor,
-                            onEditPackage = viewModel::openEditPackageEditor,
-                            onDeletePackage = viewModel::deleteCustomPackage,
-                        )
-                    }
-
-                    AppTab.TIMER -> {
-                        val exerciseGroups by viewModel.todayExerciseGroups.collectAsStateWithLifecycle()
-                        val activeExerciseId by viewModel.activeExerciseId.collectAsStateWithLifecycle()
-                        val restDates by viewModel.restDates.collectAsStateWithLifecycle()
-                        val exercises by viewModel.exercises.collectAsStateWithLifecycle()
-                        TimerScreen(
-                            exerciseGroups = exerciseGroups,
-                            activeExerciseId = activeExerciseId,
-                            isRestDay = todayIso in restDates,
-                            exercises = exercises,
-                            restTimerFlow = viewModel.restTimer,
-                            onSelectActiveExercise = viewModel::selectActiveExercise,
-                            onAdjustTimer = viewModel::adjustTimer,
-                            onToggleRestRunPause = viewModel::toggleRestTimerRunPause,
-                            onResetRestTimer = viewModel::resetRestTimer,
-                            onToggleRestDay = viewModel::toggleTodayRestDay,
-                            onAddExerciseToToday = { exId ->
-                                viewModel.addExerciseToToday(exId, switchToTimerTab = false)
-                            },
-                            onCreateAndAddExercise = { name, muscle ->
-                                viewModel.createCustomExercise(name, muscle) { newId ->
-                                    viewModel.addExerciseToToday(newId, switchToTimerTab = false)
-                                }
-                            },
-                            onAddSet = viewModel::addSetToExercise,
-                            onUpdateSet = viewModel::updateSet,
-                            onCycleSetType = viewModel::cycleSetType,
-                            onToggleSetDone = viewModel::toggleSetDone,
-                            onDeleteSet = viewModel::deleteSet,
-                            onRemoveExercise = viewModel::removeExerciseFromToday,
-                        )
-                    }
-
-                    AppTab.STATS -> {
-                        val statsState by viewModel.statsUiState.collectAsStateWithLifecycle()
-                        val bodyStatsState by viewModel.bodyStatsUiState.collectAsStateWithLifecycle()
-                        StatsScreen(
-                            statsState = statsState,
-                            bodyStats = bodyStatsState,
-                            onSaveBodyMeasurement = viewModel::saveFullBodyMeasurement,
-                            onDeleteBodyMeasurement = viewModel::deleteBodyMeasurement,
-                        )
-                    }
-
-                    AppTab.PROFILE -> {
-                        val homeState by viewModel.homeUiState.collectAsStateWithLifecycle()
-                        ProfileScreen(
-                            authState = authState,
-                            profileState = profileState,
-                            homeState = homeState,
-                            syncState = cloudSyncState,
-                            offlineCaptainName = userName,
-                            onUpdateProfile = viewModel::updateProfile,
-                            onUpdateOfflineName = viewModel::saveUserName,
-                            onClearProfileMessages = viewModel::clearProfileMessages,
-                            onSyncNow = viewModel::syncNow,
-                            onOpenAuth = viewModel::openAuthScreenFromOffline,
-                            onSignOut = viewModel::signOut,
-                            onExportBackup = {
-                                exportBackupLauncher.launch("fitpulse_backup_$todayIso.json")
-                            },
-                            onImportBackup = {
-                                importBackupLauncher.launch(arrayOf("application/json", "*/*"))
-                            },
+                // Animate smoothly when tab changes programmatically (e.g. bottom nav tap or auto-switch)
+                LaunchedEffect(currentTab) {
+                    val targetPage = tabs.indexOf(currentTab).coerceAtLeast(0)
+                    if (pagerState.currentPage != targetPage) {
+                        pagerState.animateScrollToPage(
+                            page = targetPage,
+                            animationSpec = PagerSpringSpec,
                         )
                     }
                 }
-            }
 
-            if (!isPackageEditorOpen && (authState.isAuthenticated || authState.isOfflineMode)) {
-                LiquidGlassBottomBar(
-                    currentTab = currentTab,
-                    onSelectTab = viewModel::selectTab,
-                    modifier = Modifier.align(Alignment.BottomCenter),
-                )
-            }
+                // Sync settled user swipe gestures back to ViewModel tab state without fighting animations
+                LaunchedEffect(pagerState) {
+                    snapshotFlow { pagerState.settledPage to pagerState.isScrollInProgress }
+                        .distinctUntilChanged()
+                        .collect { (settled, scrolling) ->
+                            if (!scrolling) {
+                                val settledTab = tabs[settled]
+                                if (viewModel.currentTab.value != settledTab) {
+                                    viewModel.selectTab(settledTab)
+                                }
+                            }
+                        }
+                }
 
-            if (isPackageEditorOpen && (authState.isAuthenticated || authState.isOfflineMode)) {
-                val editingPackage by viewModel.editingPackage.collectAsStateWithLifecycle()
-                val exercises by viewModel.exercises.collectAsStateWithLifecycle()
-                PackageEditorScreen(
-                    editingPackage = editingPackage,
-                    exercises = exercises,
-                    onCreateCustomExercise = viewModel::createCustomExercise,
-                    onSave = viewModel::savePackage,
-                    onClose = viewModel::closePackageEditor,
-                    modifier = Modifier.navigationBarsPadding(),
-                )
-            }
+                HorizontalPager(
+                    state = pagerState,
+                    beyondViewportPageCount = 1,
+                    userScrollEnabled = !isPackageEditorOpen,
+                    flingBehavior = PagerDefaults.flingBehavior(
+                        state = pagerState,
+                        snapPositionalThreshold = 0.35f,
+                        snapAnimationSpec = PagerSpringSpec,
+                    ),
+                    key = { page -> tabs[page].name },
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .testTag("main_horizontal_pager"),
+                ) { page ->
+                    when (tabs[page]) {
+                        AppTab.HOME -> HomeTabRoute(
+                            viewModel = viewModel,
+                            displayedUserName = displayedUserName,
+                            todayIso = todayIso,
+                            authState = authState,
+                            cloudSyncState = cloudSyncState,
+                            onExportBackup = onExportBackup,
+                            onImportBackup = onImportBackup,
+                        )
+
+                        AppTab.WORKOUTS -> WorkoutsTabRoute(viewModel = viewModel)
+
+                        AppTab.TIMER -> TimerTabRoute(
+                            viewModel = viewModel,
+                            todayIso = todayIso,
+                        )
+
+                        AppTab.STATS -> StatsTabRoute(viewModel = viewModel)
+
+                        AppTab.PROFILE -> ProfileTabRoute(
+                            viewModel = viewModel,
+                            authState = authState,
+                            profileState = profileState,
+                            cloudSyncState = cloudSyncState,
+                            userName = userName,
+                            onExportBackup = onExportBackup,
+                            onImportBackup = onImportBackup,
+                        )
+                    }
+                }
+
+                if (!isPackageEditorOpen) {
+                    LiquidGlassBottomBar(
+                        currentTab = currentTab,
+                        pagerProgressProvider = {
+                            pagerState.currentPage + pagerState.currentPageOffsetFraction
+                        },
+                        onSelectTab = viewModel::selectTab,
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                    )
+                }
+
+                if (isPackageEditorOpen) {
+                    val editingPackage by viewModel.editingPackage.collectAsStateWithLifecycle()
+                    val exercises by viewModel.exercises.collectAsStateWithLifecycle()
+                    val aliasesByExerciseRowId by viewModel.aliasesByExerciseRowId.collectAsStateWithLifecycle()
+                    PackageEditorScreen(
+                        editingPackage = editingPackage,
+                        exercises = exercises,
+                        aliasesByExerciseRowId = aliasesByExerciseRowId,
+                        onCreateCustomExercise = viewModel::createCustomExercise,
+                        onLinkAlias = { ex, alias ->
+                            viewModel.linkAliasToExercise(ex, alias)
+                        },
+                        onAddAlias = { ex, alias ->
+                            viewModel.linkAliasToExercise(ex, alias)
+                        },
+                        onSave = viewModel::savePackage,
+                        onClose = viewModel::closePackageEditor,
+                        modifier = Modifier.navigationBarsPadding(),
+                    )
+                }
             }
         }
     }
@@ -456,12 +436,186 @@ fun GymTrackerApp(viewModel: MainViewModel) {
 }
 
 @Composable
+private fun HomeTabRoute(
+    viewModel: MainViewModel,
+    displayedUserName: String,
+    todayIso: String,
+    authState: AuthUiState,
+    cloudSyncState: CloudSyncUiState,
+    onExportBackup: () -> Unit,
+    onImportBackup: () -> Unit,
+) {
+    val homeState by viewModel.homeUiState.collectAsStateWithLifecycle()
+    val reminderEnabled by viewModel.reminderEnabled.collectAsStateWithLifecycle()
+    val reminderHour by viewModel.reminderHour.collectAsStateWithLifecycle()
+    val reminderMinute by viewModel.reminderMinute.collectAsStateWithLifecycle()
+    val onStartWorkoutClick = remember(viewModel) { { viewModel.selectTab(AppTab.TIMER) } }
+    val onOpenProfileClick = remember(viewModel) { { viewModel.selectTab(AppTab.PROFILE) } }
+
+    HomeScreen(
+        userName = displayedUserName,
+        todayIso = todayIso,
+        homeState = homeState,
+        authState = authState,
+        syncState = cloudSyncState,
+        reminderEnabled = reminderEnabled,
+        reminderHour = reminderHour,
+        reminderMinute = reminderMinute,
+        onStartWorkoutClick = onStartWorkoutClick,
+        onOpenProfileClick = onOpenProfileClick,
+        onUpdateReminderSettings = viewModel::updateReminderSettings,
+        onTestReminderNow = viewModel::sendTestReminderNow,
+        onTestTimerSoundNow = viewModel::testTimerSoundNow,
+        onSyncNow = viewModel::syncNow,
+        onOpenAuth = viewModel::openAuthScreenFromOffline,
+        onSignOut = viewModel::signOut,
+        onExportBackup = onExportBackup,
+        onImportBackup = onImportBackup,
+    )
+}
+
+@Composable
+private fun WorkoutsTabRoute(viewModel: MainViewModel) {
+    val exercises by viewModel.exercises.collectAsStateWithLifecycle()
+    val aliasesByExerciseRowId by viewModel.aliasesByExerciseRowId.collectAsStateWithLifecycle()
+    val packages by viewModel.packages.collectAsStateWithLifecycle()
+    val onAddExerciseToToday = remember(viewModel) {
+        { exId: Long -> viewModel.addExerciseToToday(exId, switchToTimerTab = true) }
+    }
+    val onLinkAlias = remember(viewModel) {
+        { ex: com.example.core.database.ExerciseEntity, alias: String ->
+            viewModel.linkAliasToExercise(ex, alias)
+        }
+    }
+
+    WorkoutsScreen(
+        exercises = exercises,
+        aliasesByExerciseRowId = aliasesByExerciseRowId,
+        packages = packages,
+        onAddExerciseToToday = onAddExerciseToToday,
+        onCreateExercise = viewModel::createExerciseInLibrary,
+        onLinkAlias = onLinkAlias,
+        onAddAlias = onLinkAlias,
+        onUpdateExercise = viewModel::updateExerciseInLibrary,
+        onDeleteExercise = viewModel::deleteExerciseFromLibrary,
+        onAddPackageToToday = viewModel::addPackageToToday,
+        onCreatePackage = viewModel::openNewPackageEditor,
+        onEditPackage = viewModel::openEditPackageEditor,
+        onDeletePackage = viewModel::deleteCustomPackage,
+    )
+}
+
+@Composable
+private fun TimerTabRoute(
+    viewModel: MainViewModel,
+    todayIso: String,
+) {
+    val exerciseGroups by viewModel.todayExerciseGroups.collectAsStateWithLifecycle()
+    val activeExerciseId by viewModel.activeExerciseId.collectAsStateWithLifecycle()
+    val restDates by viewModel.restDates.collectAsStateWithLifecycle()
+    val exercises by viewModel.exercises.collectAsStateWithLifecycle()
+    val aliasesByExerciseRowId by viewModel.aliasesByExerciseRowId.collectAsStateWithLifecycle()
+
+    val onAddExerciseToToday = remember(viewModel) {
+        { exId: Long -> viewModel.addExerciseToToday(exId, switchToTimerTab = false) }
+    }
+    val onCreateAndAddExercise = remember(viewModel) {
+        { name: String, muscle: String, targetAreas: String ->
+            viewModel.createCustomExercise(name, muscle, targetAreas) { newId ->
+                viewModel.addExerciseToToday(newId, switchToTimerTab = false)
+            }
+        }
+    }
+    val onLinkAliasAndAddToToday = remember(viewModel) {
+        { ex: com.example.core.database.ExerciseEntity, alias: String ->
+            viewModel.linkAliasToExercise(
+                exercise = ex,
+                alias = alias,
+                addToToday = true,
+                switchToTimerTab = false,
+            )
+        }
+    }
+    val onAddAlias = remember(viewModel) {
+        { ex: com.example.core.database.ExerciseEntity, alias: String ->
+            viewModel.linkAliasToExercise(ex, alias)
+        }
+    }
+
+    TimerScreen(
+        exerciseGroups = exerciseGroups,
+        activeExerciseId = activeExerciseId,
+        isRestDay = todayIso in restDates,
+        exercises = exercises,
+        aliasesByExerciseRowId = aliasesByExerciseRowId,
+        restTimerFlow = viewModel.restTimer,
+        onSelectActiveExercise = viewModel::selectActiveExercise,
+        onAdjustTimer = viewModel::adjustTimer,
+        onToggleRestRunPause = viewModel::toggleRestTimerRunPause,
+        onResetRestTimer = viewModel::resetRestTimer,
+        onToggleRestDay = viewModel::toggleTodayRestDay,
+        onAddExerciseToToday = onAddExerciseToToday,
+        onCreateAndAddExercise = onCreateAndAddExercise,
+        onLinkAliasAndAddToToday = onLinkAliasAndAddToToday,
+        onAddAlias = onAddAlias,
+        onAddSet = viewModel::addSetToExercise,
+        onUpdateSet = viewModel::updateSet,
+        onCycleSetType = viewModel::cycleSetType,
+        onToggleSetDone = viewModel::toggleSetDone,
+        onDeleteSet = viewModel::deleteSet,
+        onRemoveExercise = viewModel::removeExerciseFromToday,
+    )
+}
+
+@Composable
+private fun StatsTabRoute(viewModel: MainViewModel) {
+    val statsState by viewModel.statsUiState.collectAsStateWithLifecycle()
+    val bodyStatsState by viewModel.bodyStatsUiState.collectAsStateWithLifecycle()
+
+    StatsScreen(
+        statsState = statsState,
+        bodyStats = bodyStatsState,
+        onSaveBodyMeasurement = viewModel::saveFullBodyMeasurement,
+        onDeleteBodyMeasurement = viewModel::deleteBodyMeasurement,
+    )
+}
+
+@Composable
+private fun ProfileTabRoute(
+    viewModel: MainViewModel,
+    authState: AuthUiState,
+    profileState: ProfileUiState,
+    cloudSyncState: CloudSyncUiState,
+    userName: String,
+    onExportBackup: () -> Unit,
+    onImportBackup: () -> Unit,
+) {
+    val homeState by viewModel.homeUiState.collectAsStateWithLifecycle()
+
+    ProfileScreen(
+        authState = authState,
+        profileState = profileState,
+        homeState = homeState,
+        syncState = cloudSyncState,
+        offlineCaptainName = userName,
+        onUpdateProfile = viewModel::updateProfile,
+        onUpdateOfflineName = viewModel::saveUserName,
+        onClearProfileMessages = viewModel::clearProfileMessages,
+        onSyncNow = viewModel::syncNow,
+        onOpenAuth = viewModel::openAuthScreenFromOffline,
+        onSignOut = viewModel::signOut,
+        onExportBackup = onExportBackup,
+        onImportBackup = onImportBackup,
+    )
+}
+
+@Composable
 private fun LiquidGlassBottomBar(
     currentTab: AppTab,
+    pagerProgressProvider: () -> Float,
     onSelectTab: (AppTab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val selectedIndex = BottomNavItems.indexOfFirst { it.tab == currentTab }.coerceAtLeast(0)
     val haptic = LocalHapticFeedback.current
     val density = LocalDensity.current
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
@@ -489,20 +643,15 @@ private fun LiquidGlassBottomBar(
             BoxWithConstraints(modifier = Modifier.fillMaxWidth().height(56.dp)) {
                 val tabWidth = maxWidth / BottomNavItems.size
                 val tabWidthPx = with(density) { tabWidth.toPx() }
-                val targetTranslationX = (if (isRtl) -1f else 1f) * tabWidthPx * selectedIndex
-                val animatedTranslationX by animateFloatAsState(
-                    targetValue = targetTranslationX,
-                    animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioNoBouncy,
-                        stiffness = Spring.StiffnessMedium,
-                    ),
-                    label = "liquid_glass_pill_tx",
-                )
+                val maxIndexFloat = (BottomNavItems.size - 1).toFloat()
 
-                // GPU-accelerated sliding Liquid Glass Active Pill (zero relayout)
+                // GPU-accelerated sliding Liquid Glass Active Pill synced live with HorizontalPager (zero recomposition/relayout)
                 Box(
                     modifier = Modifier
-                        .graphicsLayer { translationX = animatedTranslationX }
+                        .graphicsLayer {
+                            val clampedProgress = pagerProgressProvider().coerceIn(0f, maxIndexFloat)
+                            translationX = (if (isRtl) -1f else 1f) * tabWidthPx * clampedProgress
+                        }
                         .width(tabWidth)
                         .fillMaxHeight()
                         .clip(RoundedCornerShape(22.dp))

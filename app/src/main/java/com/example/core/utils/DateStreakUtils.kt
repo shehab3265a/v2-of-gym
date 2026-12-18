@@ -199,6 +199,7 @@ object DateStreakUtils {
     }
 }
 
+@androidx.compose.runtime.Immutable
 data class MuscleGroupMeta(
     val id: String,
     val arTitle: String,
@@ -216,6 +217,7 @@ object MuscleGroups {
         MuscleGroupMeta("Shoulders", "عضلات الأكتاف", "الأكتاف", "Shoulders", "upper", Color(0xFFF472B6)),
         MuscleGroupMeta("Biceps", "عضلة البايسبس", "البايسبس", "Biceps", "arms", Color(0xFF9333EA)),
         MuscleGroupMeta("Triceps", "عضلة الترايسبس", "الترايسبس", "Triceps", "arms", Color(0xFFA855F7)),
+        MuscleGroupMeta("Forearms", "عضلات الساعد", "الساعد", "Forearms", "arms", Color(0xFF8B5CF6)),
         MuscleGroupMeta("Abs", "عضلات البطن", "البطن", "Abs", "core", Color(0xFF38BDF8)),
     )
 
@@ -229,8 +231,9 @@ object MuscleGroups {
         "inner thighs", "inner_thighs", "adductors",
         "legs_quads", "legs_hamstrings", "legs_glutes", "legs_calves" -> "Legs"
         "shoulders", "delt_front", "delt_side", "delt_rear" -> "Shoulders"
-        "biceps", "arms", "forearms", "biceps_short", "biceps_long" -> "Biceps"
+        "biceps", "arms", "biceps_short", "biceps_long" -> "Biceps"
         "triceps", "triceps_long", "triceps_lateral", "triceps_medial" -> "Triceps"
+        "forearms", "forearm", "wrists", "wrist", "grip" -> "Forearms"
         "abs", "core", "obliques", "abductors", "abs_upper", "abs_lower", "abs_obliques" -> "Abs"
         else -> muscleGroup
     }

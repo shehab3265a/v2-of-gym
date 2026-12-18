@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -26,8 +27,10 @@ import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.PlayCircleFilled
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -62,6 +65,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import com.example.core.database.ExerciseAliasEntity
 import com.example.core.database.ExerciseEntity
 import com.example.core.database.FlatWorkoutSetRow
 import com.example.core.utils.DateStreakUtils
@@ -70,6 +74,7 @@ import com.example.ui.ExerciseWorkoutGroup
 import com.example.ui.RestTimerState
 import com.example.ui.components.AppCard
 import com.example.ui.components.ConfirmActionDialog
+import com.example.ui.components.ExerciseDemoBottomSheet
 import com.example.ui.theme.CairoFontFamily
 import com.example.ui.theme.CardBorder
 import com.example.ui.theme.CardSurface
@@ -109,6 +114,7 @@ fun TimerScreen(
     activeExerciseId: Long?,
     isRestDay: Boolean,
     exercises: List<ExerciseEntity>,
+    aliasesByExerciseRowId: Map<Long, List<ExerciseAliasEntity>> = emptyMap(),
     restTimerFlow: StateFlow<RestTimerState>,
     onSelectActiveExercise: (Long) -> Unit,
     onAdjustTimer: (Int) -> Unit,
@@ -116,7 +122,9 @@ fun TimerScreen(
     onResetRestTimer: () -> Unit,
     onToggleRestDay: () -> Unit,
     onAddExerciseToToday: (Long) -> Unit,
-    onCreateAndAddExercise: (String, String) -> Unit,
+    onCreateAndAddExercise: (String, String, String) -> Unit,
+    onLinkAliasAndAddToToday: ((ExerciseEntity, String) -> Unit)? = null,
+    onAddAlias: ((ExerciseEntity, String) -> Unit)? = null,
     onAddSet: (workoutId: Long, exerciseId: Long) -> Unit,
     onUpdateSet: (FlatWorkoutSetRow, Double, Int) -> Unit,
     onCycleSetType: (FlatWorkoutSetRow) -> Unit,
@@ -130,12 +138,18 @@ fun TimerScreen(
         if (idx >= 0) idx else 0
     }
     val activeGroup = exerciseGroups.getOrNull(activeIndex)
+    val activeExercise = remember(exercises, activeGroup?.exerciseId) {
+        exercises.firstOrNull { it.id == activeGroup?.exerciseId }
+    }
 
     var showExercisePicker by remember { mutableStateOf(false) }
     var exercisePendingDelete by remember { mutableStateOf<ExerciseWorkoutGroup?>(null) }
+    var demoExercise by remember { mutableStateOf<ExerciseEntity?>(null) }
     val haptic = LocalHapticFeedback.current
+    val listState = rememberLazyListState()
 
     LazyColumn(
+        state = listState,
         modifier = modifier
             .fillMaxSize()
             .padding(horizontal = 18.dp)
@@ -143,7 +157,7 @@ fun TimerScreen(
         contentPadding = PaddingValues(top = 10.dp, bottom = 104.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        item(key = "timer_header") {
+        item(key = "timer_header", contentType = "timer_header") {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -171,6 +185,19 @@ fun TimerScreen(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    if (activeExercise != null) {
+                        IconButton(
+                            onClick = { demoExercise = activeExercise },
+                            modifier = Modifier.testTag("active_exercise_demo_button"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.PlayCircleFilled,
+                                contentDescription = "فيديو التمرين الحالي",
+                                tint = Lavender,
+                                modifier = Modifier.size(24.dp),
+                            )
+                        }
+                    }
                     Surface(
                         modifier = Modifier
                             .clip(RoundedCornerShape(5.dp))
@@ -207,7 +234,7 @@ fun TimerScreen(
             }
         }
 
-        item(key = "rest_day_banner") {
+        item(key = "rest_day_banner", contentType = "rest_day_banner") {
             AnimatedVisibility(visible = isRestDay) {
                 Surface(
                     shape = RoundedCornerShape(16.dp),
@@ -249,7 +276,7 @@ fun TimerScreen(
         }
 
         // Circular Glowing Rest Timer Card (collects timer ticks internally)
-        item(key = "rest_timer_card") {
+        item(key = "rest_timer_card", contentType = "rest_timer_card") {
             RestTimerCard(
                 timerStateFlow = restTimerFlow,
                 onAdjustTimer = onAdjustTimer,
@@ -259,7 +286,7 @@ fun TimerScreen(
         }
 
         // Sets Logger Card (Active Exercise)
-        item(key = "active_sets_card") {
+        item(key = "active_sets_card", contentType = "active_sets_card") {
             AppCard(contentPadding = PaddingValues(16.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -404,7 +431,7 @@ fun TimerScreen(
         }
 
         // Today's Exercises Switcher List Card
-        item(key = "today_exercises_switcher") {
+        item(key = "today_exercises_switcher", contentType = "today_exercises_switcher") {
             AppCard(contentPadding = PaddingValues(16.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -568,15 +595,32 @@ fun TimerScreen(
     if (showExercisePicker) {
         ExercisePickerSheet(
             exercises = exercises,
+            aliasesByExerciseRowId = aliasesByExerciseRowId,
             onSelectExercise = { ex ->
                 showExercisePicker = false
                 onAddExerciseToToday(ex.id)
             },
-            onCreateExercise = { name, muscle ->
+            onCreateExercise = { name, muscle, targetAreas ->
                 showExercisePicker = false
-                onCreateAndAddExercise(name, muscle)
+                onCreateAndAddExercise(name, muscle, targetAreas)
             },
+            onLinkAlias = onLinkAliasAndAddToToday?.let { link ->
+                { ex, alias ->
+                    showExercisePicker = false
+                    link(ex, alias)
+                }
+            },
+            onAddAlias = onAddAlias,
             onDismiss = { showExercisePicker = false },
+        )
+    }
+
+    demoExercise?.let { target ->
+        ExerciseDemoBottomSheet(
+            exercise = target,
+            aliases = aliasesByExerciseRowId[target.id].orEmpty(),
+            onAddAlias = onAddAlias?.let { cb -> { alias -> cb(target, alias) } },
+            onDismiss = { demoExercise = null },
         )
     }
 

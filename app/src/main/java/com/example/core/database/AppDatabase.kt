@@ -10,6 +10,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 @Database(
     entities = [
         ExerciseEntity::class,
+        ExerciseAliasEntity::class,
         WorkoutEntity::class,
         WorkoutSetEntity::class,
         PackageEntity::class,
@@ -17,11 +18,12 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         RestDayEntity::class,
         BodyMeasurementEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun exerciseDao(): ExerciseDao
+    abstract fun exerciseAliasDao(): ExerciseAliasDao
     abstract fun workoutDao(): WorkoutDao
     abstract fun packageDao(): PackageDao
     abstract fun restDayDao(): RestDayDao
@@ -141,6 +143,42 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        internal val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `exercises` ADD COLUMN `exerciseId` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `exercises` ADD COLUMN `primaryName` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `exercises` ADD COLUMN `secondaryMuscleGroups` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `exercises` ADD COLUMN `targetAreas` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `exercises` ADD COLUMN `mediaPath` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `exercises` ADD COLUMN `mediaStatus` TEXT NOT NULL DEFAULT 'NOT_AVAILABLE'")
+                db.execSQL("ALTER TABLE `exercises` ADD COLUMN `instructions` TEXT NOT NULL DEFAULT ''")
+
+                db.execSQL("UPDATE `exercises` SET `primaryName` = `name` WHERE `primaryName` = ''")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_exercises_userId_exerciseId` ON `exercises` (`userId`, `exerciseId`)")
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `exercise_aliases` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `exerciseRowId` INTEGER NOT NULL,
+                        `exerciseId` TEXT NOT NULL,
+                        `alias` TEXT NOT NULL,
+                        `normalizedAlias` TEXT NOT NULL,
+                        `language` TEXT NOT NULL,
+                        `isUserAdded` INTEGER NOT NULL,
+                        `userId` TEXT NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        FOREIGN KEY(`exerciseRowId`) REFERENCES `exercises`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_exercise_aliases_exerciseRowId` ON `exercise_aliases` (`exerciseRowId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_exercise_aliases_exerciseId` ON `exercise_aliases` (`exerciseId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_exercise_aliases_userId_normalizedAlias` ON `exercise_aliases` (`userId`, `normalizedAlias`)")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_exercise_aliases_userId_exerciseRowId_normalizedAlias` ON `exercise_aliases` (`userId`, `exerciseRowId`, `normalizedAlias`)")
+            }
+        }
+
         fun getInstance(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -148,7 +186,13 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "gym_tracker.db",
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                    .addMigrations(
+                        MIGRATION_1_2,
+                        MIGRATION_2_3,
+                        MIGRATION_3_4,
+                        MIGRATION_4_5,
+                        MIGRATION_5_6,
+                    )
                     .addCallback(
                         object : Callback() {
                             override fun onOpen(db: SupportSQLiteDatabase) {

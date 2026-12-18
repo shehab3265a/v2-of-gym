@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -120,6 +122,9 @@ fun StatsScreen(
 
     var showEditBodyDialog by remember { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
+    val listState = rememberLazyListState()
+    val historyPreview = remember(bodyStats.history) { bodyStats.history.take(5) }
+    val topPrRows = remember(statsState.topPRs) { statsState.topPRs.chunked(2) }
 
     val trendAccentColor = when (bodyStats.trendType) {
         BodyTrendType.LEAN_GAIN, BodyTrendType.CUTTING -> SuccessGreen
@@ -135,6 +140,7 @@ fun StatsScreen(
     }
 
     LazyColumn(
+        state = listState,
         modifier = modifier
             .fillMaxSize()
             .padding(horizontal = 18.dp)
@@ -142,7 +148,7 @@ fun StatsScreen(
         contentPadding = PaddingValues(top = 10.dp, bottom = 104.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        item(key = "stats_header") {
+        item(key = "stats_header", contentType = "stats_header") {
             ScreenHeader(
                 title = "الإحصائيات والتطور",
                 subtitle = "متابعة الأوزان والقياسات البدنية الكاملة للمتدرب",
@@ -150,7 +156,7 @@ fun StatsScreen(
         }
 
         // Full Trainee Body Statistics & Increase/Decrease Progress Card
-        item(key = "stats_body_metrics") {
+        item(key = "stats_body_metrics", contentType = "stats_body_metrics") {
             AppCard(
                 highlighted = true,
                 contentPadding = PaddingValues(16.dp),
@@ -382,7 +388,7 @@ fun StatsScreen(
                     )
                     Spacer(Modifier.height(6.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        bodyStats.history.take(5).forEach { entry ->
+                        historyPreview.forEach { entry ->
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
                                 color = ObsidianBg,
@@ -456,7 +462,7 @@ fun StatsScreen(
         }
 
         // 6-Week Volume Bar Chart
-        item(key = "stats_volume_chart") {
+        item(key = "stats_volume_chart", contentType = "stats_volume_chart") {
             AppCard(contentPadding = PaddingValues(16.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -540,7 +546,7 @@ fun StatsScreen(
         }
 
         // Personal Records (PRs)
-        item(key = "stats_prs") {
+        item(key = "stats_prs", contentType = "stats_prs") {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("الأرقام القياسية (PRs)", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
                 if (statsState.topPRs.isEmpty()) {
@@ -552,7 +558,7 @@ fun StatsScreen(
                         )
                     }
                 } else {
-                    statsState.topPRs.chunked(2).forEach { pair ->
+                    topPrRows.forEach { pair ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -600,7 +606,7 @@ fun StatsScreen(
         }
 
         // Workout History Archive Header + Day Selector
-        item(key = "stats_archive_header") {
+        item(key = "stats_archive_header", contentType = "stats_archive_header") {
             AppCard(contentPadding = PaddingValues(16.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -631,7 +637,11 @@ fun StatsScreen(
                     )
                 } else {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(workoutSessions, key = { it.date }) { session ->
+                        items(
+                            items = workoutSessions,
+                            key = { it.date },
+                            contentType = { "history_day_chip" },
+                        ) { session ->
                             val active = session.date == selectedSession?.date
                             Surface(
                                 modifier = Modifier
@@ -698,11 +708,11 @@ fun StatsScreen(
 
         // Individual session exercise tables lazily composed
         selectedSession?.let { session ->
-            items(
+            itemsIndexed(
                 items = session.exercises,
-                key = { ex -> "${session.date}_${ex.exerciseName}" },
-            ) { exBreakdown ->
-                val exIdx = session.exercises.indexOf(exBreakdown)
+                key = { _, ex -> "${session.date}_${ex.exerciseName}" },
+                contentType = { _, _ -> "session_exercise_card" },
+            ) { exIdx, exBreakdown ->
                 Surface(
                     shape = RoundedCornerShape(18.dp),
                     color = CardSurface,

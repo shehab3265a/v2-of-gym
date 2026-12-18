@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -144,15 +145,18 @@ fun HomeScreen(
 
     var showNotificationsDialog by remember { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
+    val listState = rememberLazyListState()
+    val todayMusclesPreview = remember(homeState.todayMuscles) { homeState.todayMuscles.take(3) }
 
     LazyColumn(
+        state = listState,
         modifier = modifier
             .fillMaxSize()
             .padding(horizontal = 18.dp),
         contentPadding = PaddingValues(top = 10.dp, bottom = 100.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        item(key = "home_header") {
+        item(key = "home_header", contentType = "home_header") {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -294,7 +298,7 @@ fun HomeScreen(
             }
         }
 
-        item(key = "home_streak_hero") {
+        item(key = "home_streak_hero", contentType = "home_streak_hero") {
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -390,7 +394,7 @@ fun HomeScreen(
             }
         }
 
-        item(key = "home_today_target") {
+        item(key = "home_today_target", contentType = "home_today_target") {
             AppCard(contentPadding = PaddingValues(18.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -457,7 +461,7 @@ fun HomeScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    homeState.todayMuscles.take(3).forEach { muscleLabel ->
+                    todayMusclesPreview.forEach { muscleLabel ->
                         Box(
                             modifier = Modifier
                                 .background(ObsidianBg, RoundedCornerShape(12.dp))
@@ -485,7 +489,7 @@ fun HomeScreen(
             }
         }
 
-        item(key = "home_quick_metrics") {
+        item(key = "home_quick_metrics", contentType = "home_quick_metrics") {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -511,7 +515,7 @@ fun HomeScreen(
             }
         }
 
-        item(key = "home_weekly_activity") {
+        item(key = "home_weekly_activity", contentType = "home_weekly_activity") {
             AppCard(contentPadding = PaddingValues(16.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),

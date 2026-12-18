@@ -52,6 +52,12 @@ interface ExerciseDao {
     @Query("UPDATE exercises SET userId = :targetUserId, updatedAt = :now, syncStatus = 'PENDING' WHERE userId = ''")
     suspend fun claimOfflineRows(targetUserId: String, now: Long)
 
+    @Query("SELECT * FROM exercises WHERE userId = :userId AND exerciseId = :exerciseId LIMIT 1")
+    suspend fun getByExerciseIdOnce(exerciseId: String, userId: String = ""): ExerciseEntity?
+
+    @Query("SELECT * FROM exercises WHERE userId = :userId AND name = :name LIMIT 1")
+    suspend fun getByNameOnce(name: String, userId: String = ""): ExerciseEntity?
+
     @Query("UPDATE exercises SET muscleGroup = 'Triceps', updatedAt = :now, syncStatus = 'PENDING' WHERE userId = :userId AND muscleGroup = 'Arms' AND name LIKE '%تراي%'")
     suspend fun migrateLegacyTriceps(userId: String = "", now: Long = System.currentTimeMillis())
 
@@ -60,6 +66,30 @@ interface ExerciseDao {
 
     @Query("UPDATE exercises SET muscleGroup = 'Abs', updatedAt = :now, syncStatus = 'PENDING' WHERE userId = :userId AND muscleGroup = 'Core'")
     suspend fun migrateLegacyAbs(userId: String = "", now: Long = System.currentTimeMillis())
+}
+
+@Dao
+interface ExerciseAliasDao {
+    @Query("SELECT * FROM exercise_aliases WHERE userId = :userId ORDER BY isUserAdded DESC, id ASC")
+    fun observeAll(userId: String = ""): Flow<List<ExerciseAliasEntity>>
+
+    @Query("SELECT * FROM exercise_aliases WHERE userId = :userId ORDER BY isUserAdded DESC, id ASC")
+    suspend fun getAllOnce(userId: String = ""): List<ExerciseAliasEntity>
+
+    @Query("SELECT * FROM exercise_aliases WHERE exerciseRowId = :exerciseRowId ORDER BY isUserAdded DESC, id ASC")
+    suspend fun getForExerciseRowOnce(exerciseRowId: Long): List<ExerciseAliasEntity>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertIgnore(alias: ExerciseAliasEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertAllIgnore(aliases: List<ExerciseAliasEntity>): List<Long>
+
+    @Query("UPDATE exercise_aliases SET userId = :targetUserId WHERE userId = ''")
+    suspend fun claimOfflineAliases(targetUserId: String)
+
+    @Query("DELETE FROM exercise_aliases WHERE exerciseRowId = :exerciseRowId")
+    suspend fun deleteByExerciseRowId(exerciseRowId: Long)
 }
 
 @Dao

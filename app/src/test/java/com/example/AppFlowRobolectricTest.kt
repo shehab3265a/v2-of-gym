@@ -13,6 +13,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.example.core.database.AppDatabase
@@ -75,7 +77,7 @@ class AppFlowRobolectricTest {
         composeRule.waitForIdle()
         // Wait for seeded exercises to populate and verify single-image cards across main groups
         composeRule.waitUntil(timeoutMillis = 5000L) {
-            composeRule.onAllNodesWithText("Chest • 3 تمارين").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText("Chest • 9 تمارين").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithTag("workouts_lazy_column").performScrollToNode(hasTestTag("muscle_card_Back"))
         composeRule.onNodeWithTag("muscle_card_Back").assertIsDisplayed()
@@ -83,6 +85,9 @@ class AppFlowRobolectricTest {
         composeRule.onNodeWithTag("muscle_card_Biceps").assertIsDisplayed()
         composeRule.onNodeWithTag("workouts_lazy_column").performScrollToNode(hasTestTag("muscle_card_Triceps"))
         composeRule.onNodeWithTag("muscle_card_Triceps").assertIsDisplayed()
+        composeRule.onNodeWithTag("workouts_lazy_column").performScrollToNode(hasTestTag("muscle_card_Forearms"))
+        composeRule.onNodeWithTag("muscle_card_Forearms").assertIsDisplayed()
+        composeRule.onNodeWithText("Forearms • 10 تمارين").assertIsDisplayed()
         composeRule.onNodeWithTag("workouts_lazy_column").performScrollToNode(hasTestTag("muscle_card_Abs"))
         composeRule.onNodeWithTag("muscle_card_Abs").assertIsDisplayed()
 
@@ -131,6 +136,12 @@ class AppFlowRobolectricTest {
         composeRule.onNodeWithTag("profile_display_username").assertIsDisplayed()
         composeRule.onNodeWithTag("profile_lazy_column").performScrollToNode(hasTestTag("profile_save_button"))
         composeRule.onNodeWithTag("profile_save_button").assertIsDisplayed()
+
+        // Swipe on HorizontalPager from Profile back toward Stats (RTL: swipeLeft moves back to previous tab)
+        composeRule.onNodeWithTag("main_horizontal_pager").assertIsDisplayed()
+        composeRule.onNodeWithTag("main_horizontal_pager").performTouchInput { swipeLeft() }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("stats_lazy_column").assertIsDisplayed()
     }
 
     @Test
@@ -209,7 +220,7 @@ class AppFlowRobolectricTest {
         helper.close()
 
         val migratedDb = Room.databaseBuilder(context, AppDatabase::class.java, dbName)
-            .addMigrations(AppDatabase.MIGRATION_3_4, AppDatabase.MIGRATION_4_5)
+            .addMigrations(AppDatabase.MIGRATION_3_4, AppDatabase.MIGRATION_4_5, AppDatabase.MIGRATION_5_6)
             .allowMainThreadQueries()
             .build()
         try {

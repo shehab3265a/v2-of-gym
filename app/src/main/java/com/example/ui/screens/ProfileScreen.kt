@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -131,7 +132,10 @@ fun ProfileScreen(
         }
     }
 
+    val listState = rememberLazyListState()
+
     LazyColumn(
+        state = listState,
         modifier = modifier
             .fillMaxSize()
             .padding(horizontal = 18.dp)
@@ -139,14 +143,14 @@ fun ProfileScreen(
         contentPadding = PaddingValues(top = 10.dp, bottom = 104.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        item(key = "profile_header") {
+        item(key = "profile_header", contentType = "profile_header") {
             ScreenHeader(
                 title = "البروفايل",
                 subtitle = if (authState.isAuthenticated) "حسابك السحابي وبياناتك الشخصية" else "الوضع المحلي الأوفلاين",
             )
         }
 
-        item(key = "profile_hero_card") {
+        item(key = "profile_hero_card", contentType = "profile_hero_card") {
             AppCard(
                 highlighted = true,
                 contentPadding = PaddingValues(18.dp),
@@ -257,7 +261,7 @@ fun ProfileScreen(
             }
         }
 
-        item(key = "profile_edit_card") {
+        item(key = "profile_edit_card", contentType = "profile_edit_card") {
             AppCard(contentPadding = PaddingValues(18.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -409,7 +413,7 @@ fun ProfileScreen(
             }
         }
 
-        item(key = "profile_sync_backup_card") {
+        item(key = "profile_sync_backup_card", contentType = "profile_sync_backup_card") {
             AppCard(contentPadding = PaddingValues(18.dp)) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -521,7 +525,7 @@ fun ProfileScreen(
         }
 
         if (authState.isAuthenticated) {
-            item(key = "profile_sign_out_card") {
+            item(key = "profile_sign_out_card", contentType = "profile_sign_out_card") {
                 OutlinedButton(
                     onClick = { showSignOutConfirm = true },
                     modifier = Modifier

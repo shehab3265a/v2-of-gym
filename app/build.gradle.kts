@@ -9,6 +9,13 @@ plugins {
   alias(libs.plugins.kotlin.serialization)
 }
 
+val generatedExerciseAssetsDir = layout.buildDirectory.dir("generated/exerciseAssets").get().asFile
+
+val syncExerciseAssets by tasks.registering(Sync::class) {
+  from(rootProject.file("public/assets/exercises"))
+  into(File(generatedExerciseAssetsDir, "exercises"))
+}
+
 android {
   namespace = "com.example"
   compileSdk { version = release(36) { minorApiLevel = 1 } }
@@ -65,6 +72,14 @@ android {
     compose = true
     buildConfig = true
   }
+  androidResources {
+    noCompress += "mp4"
+  }
+  sourceSets {
+    getByName("main") {
+      assets.directories.add(generatedExerciseAssetsDir.absolutePath)
+    }
+  }
   testOptions {
     unitTests {
       isIncludeAndroidResources = true
@@ -82,6 +97,16 @@ android {
   dependenciesInfo {
     includeInApk = false
     includeInBundle = true
+  }
+}
+
+tasks.configureEach {
+  if (name == "preBuild" ||
+    (name.startsWith("merge") && name.endsWith("Assets")) ||
+    (name.startsWith("generate") && name.endsWith("Assets")) ||
+    (name.startsWith("package") && name.contains("UnitTest"))
+  ) {
+    dependsOn(syncExerciseAssets)
   }
 }
 
@@ -127,6 +152,9 @@ dependencies {
   implementation(libs.ktor.client.android)
   implementation(libs.kotlinx.serialization.json)
   coreLibraryDesugaring(libs.desugar.jdk.libs)
+  implementation(libs.androidx.media3.exoplayer)
+  implementation(libs.androidx.media3.common)
+  implementation(libs.androidx.media3.ui.compose)
   // implementation(libs.coil.compose)
   // implementation(libs.converter.moshi)
   // implementation(libs.firebase.ai)

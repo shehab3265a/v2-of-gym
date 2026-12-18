@@ -49,6 +49,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.core.database.ExerciseAliasEntity
 import com.example.core.database.ExerciseEntity
 import com.example.core.database.PackageWithItems
 import com.example.core.utils.DateStreakUtils
@@ -84,7 +85,10 @@ private data class EditablePackageItem(
 fun PackageEditorScreen(
     editingPackage: PackageWithItems?,
     exercises: List<ExerciseEntity>,
-    onCreateCustomExercise: (name: String, muscleGroup: String, onCreated: (Long) -> Unit) -> Unit,
+    aliasesByExerciseRowId: Map<Long, List<ExerciseAliasEntity>> = emptyMap(),
+    onCreateCustomExercise: (name: String, muscleGroup: String, targetAreas: String, onCreated: (Long) -> Unit) -> Unit,
+    onLinkAlias: ((ExerciseEntity, String) -> Unit)? = null,
+    onAddAlias: ((ExerciseEntity, String) -> Unit)? = null,
     onSave: (packageId: Long?, name: String, description: String?, items: List<PackageItemDraft>) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
@@ -318,25 +322,33 @@ fun PackageEditorScreen(
     if (showPicker) {
         ExercisePickerSheet(
             exercises = exercises,
+            aliasesByExerciseRowId = aliasesByExerciseRowId,
             onSelectExercise = { ex ->
                 showPicker = false
                 draftItems.add(EditablePackageItem(exercise = ex))
             },
-            onCreateExercise = { exName, muscle ->
+            onCreateExercise = { exName, muscle, targetAreas ->
                 showPicker = false
-                onCreateCustomExercise(exName, muscle) { newId ->
+                onCreateCustomExercise(exName, muscle, targetAreas) { newId ->
                     draftItems.add(
                         EditablePackageItem(
                             exercise = ExerciseEntity(
                                 id = newId,
                                 name = exName,
                                 muscleGroup = muscle,
+                                targetAreas = targetAreas,
                                 isCustom = true,
                             )
                         )
                     )
                 }
             },
+            onLinkAlias = { ex, alias ->
+                showPicker = false
+                onLinkAlias?.invoke(ex, alias)
+                draftItems.add(EditablePackageItem(exercise = ex))
+            },
+            onAddAlias = onAddAlias,
             onDismiss = { showPicker = false },
         )
     }

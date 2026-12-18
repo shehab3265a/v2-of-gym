@@ -1,10 +1,15 @@
 package com.example.data.repository
 
 import androidx.room.withTransaction
+import com.example.core.catalog.CatalogExerciseSpec
+import com.example.core.catalog.ExerciseCatalog
+import com.example.core.catalog.ExerciseMatcher
 import com.example.core.database.AppDatabase
 import com.example.core.database.BodyMeasurementEntity
+import com.example.core.database.ExerciseAliasEntity
 import com.example.core.database.ExerciseEntity
 import com.example.core.database.FlatWorkoutSetRow
+import com.example.core.database.MediaStatus
 import com.example.core.database.PackageEntity
 import com.example.core.database.PackageItemEntity
 import com.example.core.database.PackageWithItems
@@ -48,6 +53,7 @@ sealed interface SyncResult {
 
 class GymRepository(private val db: AppDatabase) {
     private val exerciseDao = db.exerciseDao()
+    private val exerciseAliasDao = db.exerciseAliasDao()
     private val workoutDao = db.workoutDao()
     private val packageDao = db.packageDao()
     private val restDayDao = db.restDayDao()
@@ -59,6 +65,9 @@ class GymRepository(private val db: AppDatabase) {
 
     fun observeExercises(userId: String = ""): Flow<List<ExerciseEntity>> =
         exerciseDao.observeAll(userId)
+
+    fun observeExerciseAliases(userId: String = ""): Flow<List<ExerciseAliasEntity>> =
+        exerciseAliasDao.observeAll(userId)
 
     fun observeSetsForDate(date: String, userId: String = ""): Flow<List<FlatWorkoutSetRow>> =
         workoutDao.observeSetsForDate(date, userId)
@@ -102,33 +111,115 @@ class GymRepository(private val db: AppDatabase) {
                 exerciseDao.migrateLegacyTriceps(userId)
                 exerciseDao.migrateLegacyBiceps(userId)
                 exerciseDao.migrateLegacyAbs(userId)
-                return@withTransaction
             }
 
             val now = System.currentTimeMillis()
-            val defaultExercises = listOf(
-                ExerciseEntity(name = "بنش برس بالبار مستوي", muscleGroup = "Chest", isCustom = false, defaultSets = 4, defaultReps = 10, defaultWeightKg = 80.0, userId = userId, updatedAt = now),
-                ExerciseEntity(name = "بنش مائل بالدمبل", muscleGroup = "Chest", isCustom = false, defaultSets = 3, defaultReps = 12, defaultWeightKg = 30.0, userId = userId, updatedAt = now),
-                ExerciseEntity(name = "تفتيح كابل عالي", muscleGroup = "Chest", isCustom = false, defaultSets = 3, defaultReps = 15, defaultWeightKg = 20.0, userId = userId, updatedAt = now),
-                ExerciseEntity(name = "سحب عالي أمامي واسع", muscleGroup = "Back", isCustom = false, defaultSets = 4, defaultReps = 12, defaultWeightKg = 65.0, userId = userId, updatedAt = now),
-                ExerciseEntity(name = "تجديف بالبار منحني", muscleGroup = "Back", isCustom = false, defaultSets = 4, defaultReps = 10, defaultWeightKg = 70.0, userId = userId, updatedAt = now),
-                ExerciseEntity(name = "سحب أرضي ضيق", muscleGroup = "Back", isCustom = false, defaultSets = 3, defaultReps = 12, defaultWeightKg = 60.0, userId = userId, updatedAt = now),
-                ExerciseEntity(name = "سكوات حر بالبار", muscleGroup = "Legs", isCustom = false, defaultSets = 4, defaultReps = 8, defaultWeightKg = 110.0, userId = userId, updatedAt = now),
-                ExerciseEntity(name = "دفع أرجل جهاز (Leg Press)", muscleGroup = "Legs", isCustom = false, defaultSets = 4, defaultReps = 12, defaultWeightKg = 180.0, userId = userId, updatedAt = now),
-                ExerciseEntity(name = "رفرفة أمامي وخلفي", muscleGroup = "Legs", isCustom = false, defaultSets = 3, defaultReps = 15, defaultWeightKg = 45.0, userId = userId, updatedAt = now),
-                ExerciseEntity(name = "ضغط كتف بالدمبل جالس", muscleGroup = "Shoulders", isCustom = false, defaultSets = 4, defaultReps = 10, defaultWeightKg = 26.0, userId = userId, updatedAt = now),
-                ExerciseEntity(name = "رفرفة جانبي بالدمبل", muscleGroup = "Shoulders", isCustom = false, defaultSets = 4, defaultReps = 15, defaultWeightKg = 12.0, userId = userId, updatedAt = now),
-                ExerciseEntity(name = "تبادل بايسبس بالدمبل", muscleGroup = "Biceps", isCustom = false, defaultSets = 3, defaultReps = 12, defaultWeightKg = 16.0, userId = userId, updatedAt = now),
-                ExerciseEntity(name = "دفع ترايسبس بالحبل", muscleGroup = "Triceps", isCustom = false, defaultSets = 3, defaultReps = 15, defaultWeightKg = 25.0, userId = userId, updatedAt = now),
-                ExerciseEntity(name = "كرانش بالكابل", muscleGroup = "Abs", isCustom = false, defaultSets = 3, defaultReps = 15, defaultWeightKg = 30.0, userId = userId, updatedAt = now),
-                ExerciseEntity(name = "رفع أرجل معلق", muscleGroup = "Abs", isCustom = false, defaultSets = 3, defaultReps = 12, defaultWeightKg = 0.0, userId = userId, updatedAt = now),
-            )
-            val ids = exerciseDao.insertAll(defaultExercises)
-            val idByName = defaultExercises.mapIndexed { idx, ex -> ex.name to ids[idx] }.toMap()
+            val existingRows = exerciseDao.getAllIncludingDeletedOnce(userId)
+            val byExerciseId = HashMap<String, ExerciseEntity>(existingRows.size)
+            val byNormalizedName = HashMap<String, ExerciseEntity>(existingRows.size)
+            for (row in existingRows) {
+                if (row.exerciseId.isNotBlank()) {
+                    byExerciseId.putIfAbsent(row.exerciseId, row)
+                }
+                val norm = ExerciseMatcher.normalizeText(row.name)
+                if (norm.isNotEmpty()) {
+                    byNormalizedName.putIfAbsent(norm, row)
+                }
+            }
 
-            fun exId(name: String): Long = idByName[name] ?: ids.first()
+            val rowByCatalogId = HashMap<String, Long>(ExerciseCatalog.allSeedExercises.size)
+            val aliasesToInsert = mutableListOf<ExerciseAliasEntity>()
 
-            if (packageDao.count(userId) == 0) {
+            for (spec in ExerciseCatalog.allSeedExercises) {
+                val matchedExisting = byExerciseId[spec.exerciseId]
+                    ?: byNormalizedName[ExerciseMatcher.normalizeText(spec.displayNameAr)]
+                    ?: byNormalizedName[ExerciseMatcher.normalizeText(spec.primaryName)]
+                    ?: spec.legacySeedNames.firstNotNullOfOrNull { legacy ->
+                        byNormalizedName[ExerciseMatcher.normalizeText(legacy)]
+                    }
+
+                val rowId = if (matchedExisting != null) {
+                    val needsMetadataUpdate = !matchedExisting.isCustom && (
+                        matchedExisting.exerciseId != spec.exerciseId ||
+                            matchedExisting.primaryName != spec.primaryName ||
+                            matchedExisting.muscleGroup != spec.muscleGroup ||
+                            matchedExisting.secondaryMuscleGroups != spec.secondaryMuscleGroups ||
+                            matchedExisting.targetAreas != spec.targetAreas ||
+                            matchedExisting.mediaPath != spec.mediaPath ||
+                            matchedExisting.mediaStatus != spec.mediaStatus ||
+                            matchedExisting.instructions != spec.instructions
+                        )
+                    if (needsMetadataUpdate) {
+                        exerciseDao.update(
+                            matchedExisting.copy(
+                                exerciseId = spec.exerciseId,
+                                primaryName = spec.primaryName,
+                                muscleGroup = spec.muscleGroup,
+                                secondaryMuscleGroups = spec.secondaryMuscleGroups,
+                                targetAreas = spec.targetAreas,
+                                mediaPath = spec.mediaPath,
+                                mediaStatus = spec.mediaStatus,
+                                instructions = spec.instructions,
+                            )
+                        )
+                    }
+                    matchedExisting.id
+                } else {
+                    exerciseDao.insert(
+                        ExerciseEntity(
+                            name = spec.displayNameAr,
+                            muscleGroup = spec.muscleGroup,
+                            isCustom = false,
+                            defaultSets = spec.defaultSets,
+                            defaultReps = spec.defaultReps,
+                            defaultWeightKg = spec.defaultWeightKg,
+                            userId = userId,
+                            updatedAt = now,
+                            exerciseId = spec.exerciseId,
+                            primaryName = spec.primaryName,
+                            secondaryMuscleGroups = spec.secondaryMuscleGroups,
+                            targetAreas = spec.targetAreas,
+                            mediaPath = spec.mediaPath,
+                            mediaStatus = spec.mediaStatus,
+                            instructions = spec.instructions,
+                        )
+                    )
+                }
+
+                rowByCatalogId[spec.exerciseId] = rowId
+                collectSeedAliasesForSpec(spec, rowId, userId, now, aliasesToInsert)
+            }
+
+            // Ensure custom exercises also have a normalized alias for their own name
+            for (row in existingRows) {
+                if (row.isCustom && !row.isDeleted) {
+                    val stableId = row.exerciseId.ifBlank { "custom_${row.id}" }
+                    val norm = ExerciseMatcher.normalizeText(row.name)
+                    if (norm.isNotEmpty()) {
+                        aliasesToInsert.add(
+                            ExerciseAliasEntity(
+                                exerciseRowId = row.id,
+                                exerciseId = stableId,
+                                alias = row.name,
+                                normalizedAlias = norm,
+                                language = if (row.name.any { it in '\u0600'..'\u06FF' }) "ar" else "en",
+                                isUserAdded = true,
+                                userId = userId,
+                                createdAt = now,
+                            )
+                        )
+                    }
+                }
+            }
+
+            if (aliasesToInsert.isNotEmpty()) {
+                exerciseAliasDao.insertAllIgnore(aliasesToInsert)
+            }
+
+            fun catalogRowId(catalogExerciseId: String): Long =
+                rowByCatalogId[catalogExerciseId] ?: rowByCatalogId.values.first()
+
+            if (packageDao.count(userId) == 0 && rowByCatalogId.isNotEmpty()) {
                 val chestTriId = packageDao.insertPackage(
                     PackageEntity(
                         name = "تمرين الصدر والتراي",
@@ -140,9 +231,9 @@ class GymRepository(private val db: AppDatabase) {
                 )
                 packageDao.insertPackageItems(
                     listOf(
-                        PackageItemEntity(packageId = chestTriId, exerciseId = exId("بنش برس بالبار مستوي"), sets = 4, reps = 10, weightKg = 80.0, userId = userId, updatedAt = now),
-                        PackageItemEntity(packageId = chestTriId, exerciseId = exId("بنش مائل بالدمبل"), sets = 3, reps = 12, weightKg = 30.0, userId = userId, updatedAt = now),
-                        PackageItemEntity(packageId = chestTriId, exerciseId = exId("دفع ترايسبس بالحبل"), sets = 3, reps = 15, weightKg = 25.0, userId = userId, updatedAt = now),
+                        PackageItemEntity(packageId = chestTriId, exerciseId = catalogRowId("chest_barbell_bench_press"), sets = 4, reps = 10, weightKg = 80.0, userId = userId, updatedAt = now),
+                        PackageItemEntity(packageId = chestTriId, exerciseId = catalogRowId("chest_incline_dumbbell_press"), sets = 3, reps = 12, weightKg = 30.0, userId = userId, updatedAt = now),
+                        PackageItemEntity(packageId = chestTriId, exerciseId = catalogRowId("triceps_cable_triceps_pushdown"), sets = 3, reps = 15, weightKg = 25.0, userId = userId, updatedAt = now),
                     )
                 )
 
@@ -157,9 +248,9 @@ class GymRepository(private val db: AppDatabase) {
                 )
                 packageDao.insertPackageItems(
                     listOf(
-                        PackageItemEntity(packageId = backBiId, exerciseId = exId("سحب عالي أمامي واسع"), sets = 4, reps = 12, weightKg = 65.0, userId = userId, updatedAt = now),
-                        PackageItemEntity(packageId = backBiId, exerciseId = exId("تجديف بالبار منحني"), sets = 4, reps = 10, weightKg = 70.0, userId = userId, updatedAt = now),
-                        PackageItemEntity(packageId = backBiId, exerciseId = exId("تبادل بايسبس بالدمبل"), sets = 3, reps = 12, weightKg = 16.0, userId = userId, updatedAt = now),
+                        PackageItemEntity(packageId = backBiId, exerciseId = catalogRowId("back_lat_pulldown"), sets = 4, reps = 12, weightKg = 65.0, userId = userId, updatedAt = now),
+                        PackageItemEntity(packageId = backBiId, exerciseId = catalogRowId("back_bent_over_barbell_row"), sets = 4, reps = 10, weightKg = 70.0, userId = userId, updatedAt = now),
+                        PackageItemEntity(packageId = backBiId, exerciseId = catalogRowId("biceps_alternating_dumbbell_curl"), sets = 3, reps = 12, weightKg = 16.0, userId = userId, updatedAt = now),
                     )
                 )
 
@@ -174,13 +265,45 @@ class GymRepository(private val db: AppDatabase) {
                 )
                 packageDao.insertPackageItems(
                     listOf(
-                        PackageItemEntity(packageId = legDayId, exerciseId = exId("سكوات حر بالبار"), sets = 4, reps = 8, weightKg = 110.0, userId = userId, updatedAt = now),
-                        PackageItemEntity(packageId = legDayId, exerciseId = exId("دفع أرجل جهاز (Leg Press)"), sets = 4, reps = 12, weightKg = 180.0, userId = userId, updatedAt = now),
-                        PackageItemEntity(packageId = legDayId, exerciseId = exId("ضغط كتف بالدمبل جالس"), sets = 4, reps = 10, weightKg = 26.0, userId = userId, updatedAt = now),
+                        PackageItemEntity(packageId = legDayId, exerciseId = catalogRowId("legs_barbell_back_squat"), sets = 4, reps = 8, weightKg = 110.0, userId = userId, updatedAt = now),
+                        PackageItemEntity(packageId = legDayId, exerciseId = catalogRowId("legs_leg_press"), sets = 4, reps = 12, weightKg = 180.0, userId = userId, updatedAt = now),
+                        PackageItemEntity(packageId = legDayId, exerciseId = catalogRowId("shoulders_seated_dumbbell_shoulder_press"), sets = 4, reps = 10, weightKg = 26.0, userId = userId, updatedAt = now),
                     )
                 )
             }
         }
+    }
+
+    private fun collectSeedAliasesForSpec(
+        spec: CatalogExerciseSpec,
+        rowId: Long,
+        userId: String,
+        now: Long,
+        out: MutableList<ExerciseAliasEntity>,
+    ) {
+        val seenNorms = HashSet<String>()
+        fun addIfNew(raw: String, lang: String) {
+            val clean = raw.trim()
+            val norm = ExerciseMatcher.normalizeText(clean)
+            if (clean.isNotEmpty() && norm.isNotEmpty() && seenNorms.add(norm)) {
+                out.add(
+                    ExerciseAliasEntity(
+                        exerciseRowId = rowId,
+                        exerciseId = spec.exerciseId,
+                        alias = clean,
+                        normalizedAlias = norm,
+                        language = lang,
+                        isUserAdded = false,
+                        userId = userId,
+                        createdAt = now,
+                    )
+                )
+            }
+        }
+        addIfNew(spec.primaryName, "en")
+        addIfNew(spec.displayNameAr, "ar")
+        spec.egyptianAliases.forEach { addIfNew(it, "ar") }
+        spec.legacySeedNames.forEach { addIfNew(it, "ar") }
     }
 
     /**
@@ -208,6 +331,7 @@ class GymRepository(private val db: AppDatabase) {
             }
 
             exerciseDao.claimOfflineRows(targetUserId, now)
+            exerciseAliasDao.claimOfflineAliases(targetUserId)
             packageDao.claimOfflinePackages(targetUserId, now)
             packageDao.claimOfflinePackageItems(targetUserId, now)
             bodyMeasurementDao.claimOfflineRows(targetUserId, now)
@@ -295,21 +419,74 @@ class GymRepository(private val db: AppDatabase) {
         reps: Int = 12,
         weightKg: Double = 20.0,
         userId: String = "",
+        targetAreas: String = "",
+        secondaryMuscleGroups: String = "",
     ): Long {
         val now = System.currentTimeMillis()
-        return exerciseDao.insert(
-            ExerciseEntity(
-                name = name.trim(),
-                muscleGroup = muscleGroup,
-                isCustom = true,
-                defaultSets = sets.coerceIn(1, 20),
-                defaultReps = reps.coerceIn(1, 200),
-                defaultWeightKg = weightKg.coerceAtLeast(0.0),
+        val trimmed = name.trim()
+        val stableId = "custom_${UUID.randomUUID().toString().take(8)}"
+        return db.withTransaction {
+            val rowId = exerciseDao.insert(
+                ExerciseEntity(
+                    name = trimmed,
+                    muscleGroup = muscleGroup,
+                    isCustom = true,
+                    defaultSets = sets.coerceIn(1, 20),
+                    defaultReps = reps.coerceIn(1, 200),
+                    defaultWeightKg = weightKg.coerceAtLeast(0.0),
+                    userId = userId,
+                    updatedAt = now,
+                    syncStatus = SyncStatus.PENDING,
+                    exerciseId = stableId,
+                    primaryName = trimmed,
+                    secondaryMuscleGroups = secondaryMuscleGroups.trim(),
+                    targetAreas = targetAreas.trim(),
+                    mediaPath = "",
+                    mediaStatus = MediaStatus.NOT_AVAILABLE,
+                )
+            )
+            val norm = ExerciseMatcher.normalizeText(trimmed)
+            if (norm.isNotEmpty()) {
+                exerciseAliasDao.insertIgnore(
+                    ExerciseAliasEntity(
+                        exerciseRowId = rowId,
+                        exerciseId = stableId,
+                        alias = trimmed,
+                        normalizedAlias = norm,
+                        language = if (trimmed.any { it in '\u0600'..'\u06FF' }) "ar" else "en",
+                        isUserAdded = true,
+                        userId = userId,
+                        createdAt = now,
+                    )
+                )
+            }
+            rowId
+        }
+    }
+
+    suspend fun addAliasToExercise(
+        exercise: ExerciseEntity,
+        rawAlias: String,
+        userId: String = "",
+    ): Boolean {
+        val clean = rawAlias.trim()
+        val norm = ExerciseMatcher.normalizeText(clean)
+        if (clean.isEmpty() || norm.isEmpty()) return false
+        val stableId = exercise.exerciseId.ifBlank { "custom_${exercise.id}" }
+        val lang = if (clean.any { it in '\u0600'..'\u06FF' }) "ar" else "en"
+        val insertedId = exerciseAliasDao.insertIgnore(
+            ExerciseAliasEntity(
+                exerciseRowId = exercise.id,
+                exerciseId = stableId,
+                alias = clean,
+                normalizedAlias = norm,
+                language = lang,
+                isUserAdded = true,
                 userId = userId,
-                updatedAt = now,
-                syncStatus = SyncStatus.PENDING,
+                createdAt = System.currentTimeMillis(),
             )
         )
+        return insertedId != -1L
     }
 
     suspend fun updateExercise(exercise: ExerciseEntity) {
@@ -862,10 +1039,19 @@ class GymRepository(private val db: AppDatabase) {
                     val remoteTs = SyncTimestampUtils.parseToMillis(r.updatedAt)
                     val local = exerciseDao.getByRemoteIdOnce(r.id)
                     if (local == null || remoteTs >= local.updatedAt) {
+                        val normRemoteName = ExerciseMatcher.normalizeText(r.name)
+                        val matchedCatalog = if (!r.isCustom) {
+                            ExerciseCatalog.allSeedExercises.firstOrNull { spec ->
+                                ExerciseMatcher.normalizeText(spec.displayNameAr) == normRemoteName ||
+                                    ExerciseMatcher.normalizeText(spec.primaryName) == normRemoteName ||
+                                    spec.legacySeedNames.any { ExerciseMatcher.normalizeText(it) == normRemoteName }
+                            }
+                        } else null
+
                         val entity = ExerciseEntity(
                             id = local?.id ?: 0,
                             name = r.name,
-                            muscleGroup = r.muscleGroup,
+                            muscleGroup = matchedCatalog?.muscleGroup ?: r.muscleGroup,
                             isCustom = r.isCustom,
                             defaultSets = r.defaultSets,
                             defaultReps = r.defaultReps,
@@ -875,6 +1061,13 @@ class GymRepository(private val db: AppDatabase) {
                             updatedAt = remoteTs,
                             isDeleted = r.isDeleted,
                             syncStatus = SyncStatus.SYNCED,
+                            exerciseId = local?.exerciseId?.ifBlank { null } ?: matchedCatalog?.exerciseId ?: "remote_${r.id.take(8)}",
+                            primaryName = local?.primaryName?.ifBlank { null } ?: matchedCatalog?.primaryName ?: r.name,
+                            secondaryMuscleGroups = local?.secondaryMuscleGroups?.ifBlank { null } ?: matchedCatalog?.secondaryMuscleGroups.orEmpty(),
+                            targetAreas = local?.targetAreas?.ifBlank { null } ?: matchedCatalog?.targetAreas.orEmpty(),
+                            mediaPath = local?.mediaPath?.ifBlank { null } ?: matchedCatalog?.mediaPath.orEmpty(),
+                            mediaStatus = local?.mediaStatus?.takeIf { it != MediaStatus.NOT_AVAILABLE } ?: matchedCatalog?.mediaStatus ?: MediaStatus.NOT_AVAILABLE,
+                            instructions = local?.instructions?.ifBlank { null } ?: matchedCatalog?.instructions.orEmpty(),
                         )
                         if (local == null) exerciseDao.insert(entity) else exerciseDao.update(entity)
                         pulledCount++
@@ -1065,6 +1258,13 @@ class GymRepository(private val db: AppDatabase) {
                     put("defaultSets", ex.defaultSets)
                     put("defaultReps", ex.defaultReps)
                     put("defaultWeightKg", ex.defaultWeightKg)
+                    put("exerciseId", ex.exerciseId)
+                    put("primaryName", ex.primaryName)
+                    put("secondaryMuscleGroups", ex.secondaryMuscleGroups)
+                    put("targetAreas", ex.targetAreas)
+                    put("mediaPath", ex.mediaPath)
+                    put("mediaStatus", ex.mediaStatus)
+                    put("instructions", ex.instructions)
                 })
             }
         })
@@ -1173,9 +1373,10 @@ class GymRepository(private val db: AppDatabase) {
             for (i in 0 until exercisesArr.length()) {
                 val obj = exercisesArr.getJSONObject(i)
                 val oldId = obj.getLong("id")
+                val exName = obj.getString("name")
                 val newId = exerciseDao.insert(
                     ExerciseEntity(
-                        name = obj.getString("name"),
+                        name = exName,
                         muscleGroup = obj.getString("muscleGroup"),
                         isCustom = obj.optBoolean("isCustom", false),
                         defaultSets = obj.optInt("defaultSets", 3),
@@ -1185,6 +1386,13 @@ class GymRepository(private val db: AppDatabase) {
                         userId = userId,
                         updatedAt = now,
                         syncStatus = SyncStatus.PENDING,
+                        exerciseId = obj.optString("exerciseId", "").ifBlank { "imported_$oldId" },
+                        primaryName = obj.optString("primaryName", "").ifBlank { exName },
+                        secondaryMuscleGroups = obj.optString("secondaryMuscleGroups", ""),
+                        targetAreas = obj.optString("targetAreas", ""),
+                        mediaPath = obj.optString("mediaPath", ""),
+                        mediaStatus = obj.optString("mediaStatus", MediaStatus.NOT_AVAILABLE),
+                        instructions = obj.optString("instructions", ""),
                     )
                 )
                 exMap[oldId] = newId

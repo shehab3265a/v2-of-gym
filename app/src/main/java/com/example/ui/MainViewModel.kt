@@ -7,6 +7,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.core.database.AppDatabase
 import com.example.core.database.BodyMeasurementEntity
+import com.example.core.database.ExerciseAliasEntity
 import com.example.core.database.ExerciseEntity
 import com.example.core.database.FlatWorkoutSetRow
 import com.example.core.database.PackageWithItems
@@ -278,6 +279,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val exercises: StateFlow<List<ExerciseEntity>> = activeUserId
         .flatMapLatest { uid -> repository.observeExercises(uid) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val exerciseAliases: StateFlow<List<ExerciseAliasEntity>> = activeUserId
+        .flatMapLatest { uid -> repository.observeExerciseAliases(uid) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val aliasesByExerciseRowId: StateFlow<Map<Long, List<ExerciseAliasEntity>>> = exerciseAliases
+        .map { list -> list.groupBy { it.exerciseRowId } }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
     val packages: StateFlow<List<PackageWithItems>> = activeUserId
         .flatMapLatest { uid -> repository.observeAllPackages(uid) }
@@ -1055,12 +1065,44 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         sets: Int,
         reps: Int,
         weightKg: Double,
+        targetAreas: String = "",
     ) {
         if (name.isBlank()) return
         viewModelScope.launch {
-            repository.createCustomExercise(name, muscleGroup, sets, reps, weightKg, activeUserId.value)
+            repository.createCustomExercise(
+                name = name,
+                muscleGroup = muscleGroup,
+                sets = sets,
+                reps = reps,
+                weightKg = weightKg,
+                userId = activeUserId.value,
+                targetAreas = targetAreas,
+            )
             scheduleBackgroundSyncIfSignedIn()
             _snackbarMessage.value = "تمت إضافة التمرين الجديد"
+        }
+    }
+
+    fun linkAliasToExercise(
+        exercise: ExerciseEntity,
+        alias: String,
+        addToToday: Boolean = false,
+        switchToTimerTab: Boolean = false,
+        onLinked: ((ExerciseEntity) -> Unit)? = null,
+    ) {
+        if (alias.isBlank()) return
+        viewModelScope.launch {
+            repository.addAliasToExercise(exercise, alias, activeUserId.value)
+            if (addToToday) {
+                repository.addExerciseToDate(_todayIso.value, exercise.id, activeUserId.value)
+                _activeExerciseId.value = exercise.id
+                if (switchToTimerTab) {
+                    _currentTab.value = AppTab.TIMER
+                }
+                scheduleBackgroundSyncIfSignedIn()
+            }
+            onLinked?.invoke(exercise)
+            _snackbarMessage.value = "تم ربط الاسم كبديل لتمرين ${exercise.name}"
         }
     }
 
@@ -1080,10 +1122,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun createCustomExercise(name: String, muscleGroup: String, onCreated: (Long) -> Unit = {}) {
+    fun createCustomExercise(
+        name: String,
+        muscleGroup: String,
+        targetAreas: String = "",
+        onCreated: (Long) -> Unit = {},
+    ) {
         if (name.isBlank()) return
         viewModelScope.launch {
-            val newId = repository.createCustomExercise(name, muscleGroup, userId = activeUserId.value)
+            val newId = repository.createCustomExercise(
+                name = name,
+                muscleGroup = muscleGroup,
+                userId = activeUserId.value,
+                targetAreas = targetAreas,
+            )
             scheduleBackgroundSyncIfSignedIn()
             onCreated(newId)
         }

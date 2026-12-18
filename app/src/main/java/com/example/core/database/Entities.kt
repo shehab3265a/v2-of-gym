@@ -14,12 +14,19 @@ object SyncStatus {
     const val SYNCED = "SYNCED"
 }
 
+object MediaStatus {
+    const val BUNDLED = "BUNDLED"
+    const val DOWNLOADED = "DOWNLOADED"
+    const val NOT_AVAILABLE = "NOT_AVAILABLE"
+}
+
 @Immutable
 @Entity(
     tableName = "exercises",
     indices = [
         Index(value = ["remoteId"], unique = true),
         Index(value = ["userId", "isDeleted"]),
+        Index(value = ["userId", "exerciseId"]),
     ],
 )
 data class ExerciseEntity(
@@ -35,6 +42,54 @@ data class ExerciseEntity(
     val updatedAt: Long = System.currentTimeMillis(),
     val isDeleted: Boolean = false,
     val syncStatus: String = SyncStatus.PENDING,
+    val exerciseId: String = "",
+    val primaryName: String = "",
+    val secondaryMuscleGroups: String = "",
+    val targetAreas: String = "",
+    val mediaPath: String = "",
+    val mediaStatus: String = MediaStatus.NOT_AVAILABLE,
+    val instructions: String = "",
+) {
+    fun secondaryMuscleGroupsList(): List<String> = secondaryMuscleGroups
+        .split(',')
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
+
+    fun belongsToMuscleGroup(targetMuscleGroup: String): Boolean {
+        val target = targetMuscleGroup.trim()
+        if (muscleGroup.equals(target, ignoreCase = true)) return true
+        return secondaryMuscleGroupsList().any { it.equals(target, ignoreCase = true) }
+    }
+}
+
+@Immutable
+@Entity(
+    tableName = "exercise_aliases",
+    foreignKeys = [
+        ForeignKey(
+            entity = ExerciseEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["exerciseRowId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [
+        Index(value = ["exerciseRowId"]),
+        Index(value = ["exerciseId"]),
+        Index(value = ["userId", "normalizedAlias"]),
+        Index(value = ["userId", "exerciseRowId", "normalizedAlias"], unique = true),
+    ],
+)
+data class ExerciseAliasEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val exerciseRowId: Long,
+    val exerciseId: String,
+    val alias: String,
+    val normalizedAlias: String,
+    val language: String = "ar",
+    val isUserAdded: Boolean = false,
+    val userId: String = "",
+    val createdAt: Long = System.currentTimeMillis(),
 )
 
 @Entity(
